@@ -386,3 +386,19 @@ The public landing page was added from the Web App design hero, separate from th
 - **`docs/figma/web-app/landing-reference.png`** — exported hero reference.
 
 The headline uses explicit line breaks to match the Figma wrapping exactly. The art is hidden on small screens, where the hero becomes a clean dark mobile layout.
+
+
+---
+
+## 13. Email provider: Mailgun
+
+Brevo accepted API requests but rejected delivery asynchronously because the sender was unverified, then disabled the account's sending platform. A Mailgun adapter was added as the preferred provider; Brevo remains a fallback.
+
+- **`api/internal/mailgun/client.go`** — Mailgun `/v3/{domain}/messages` sender with Basic auth (`api:key`), form fields, domain status lookup and typed errors.
+- **`api/internal/mailgun/client_test.go`** — auth headers, form fields, domain check and error parsing.
+- **`api/internal/mail/`** — chooses Mailgun when configured, otherwise Brevo. OTP and reset templates are unchanged.
+- **`api/internal/config/`** — `MAILGUN_*` configuration; `MAILGUN_FROM` defaults to `PaySplit <no-reply@DOMAIN>`.
+- **`api/cmd/providercheck/`** — checks the Mailgun domain state and optionally sends a test.
+- **`.env.example`** — Mailgun setup placeholders.
+
+Mailgun sandbox domains only deliver to authorised recipients. Custom domains require DNS verification.

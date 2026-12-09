@@ -13,20 +13,24 @@ import (
 
 	"paysplit/api/internal/brevo"
 	"paysplit/api/internal/config"
+	"paysplit/api/internal/mailgun"
 )
 
 type Mailer struct {
-	cfg   *config.Config
-	log   *slog.Logger
-	brevo *brevo.Client
+	cfg     *config.Config
+	log     *slog.Logger
+	mailgun *mailgun.Client
+	brevo   *brevo.Client
 }
 
 func New(cfg *config.Config, log *slog.Logger) *Mailer {
-	var client *brevo.Client
-	if cfg.BrevoConfigured() {
-		client = brevo.New(cfg.BrevoAPIKey, cfg.BrevoSenderEmail, cfg.BrevoSenderName)
+	m := &Mailer{cfg: cfg, log: log}
+	if cfg.MailgunConfigured() {
+		m.mailgun = mailgun.New(cfg.MailgunBaseURL, cfg.MailgunDomain, cfg.MailgunAPIKey, cfg.MailgunFrom)
+	} else if cfg.BrevoConfigured() {
+		m.brevo = brevo.New(cfg.BrevoAPIKey, cfg.BrevoSenderEmail, cfg.BrevoSenderName)
 	}
-	return &Mailer{cfg: cfg, log: log, brevo: client}
+	return m
 }
 
 func (m *Mailer) SendVerificationCode(ctx context.Context, to, firstName, code string) error {
@@ -60,9 +64,9 @@ func (m *Mailer) SendPasswordReset(ctx context.Context, to, firstName, link stri
 }
 
 func (m *Mailer) send(ctx context.Context, to, subject, text, body string) error {
-	if m.brevo == nil {
+	if m.mailgun == nil && m.brevo == nil {
 		if m.cfg.IsProduction() {
-			return errors.New("brevo is not configured")
+			return errors.New("no email provider is configured")
 		}
 		return nil
 	}
@@ -72,13 +76,23 @@ func (m *Mailer) send(ctx context.Context, to, subject, text, body string) error
 			%s
 		</div>
 	</body></html>`, body)
-	_, err := m.brevo.Send(ctx, brevo.Email{
-		ToEmail: to,
-		ToName:  "",
-		Subject: subject,
-		HTML:    htmlBody,
-		Text:    strings.TrimSpace(text),
-	})
+
+	var err error
+	if m.mailgun != nil {
+		_, err = m.mailgun.Send(ctx, mailgun.Email{
+			ToEmail: to,
+			Subject: subject,
+			HTML:    htmlBody,
+			Text:    strings.TrimSpace(text),
+		})
+	} else {
+		_, err = m.brevo.Send(ctx, brevo.Email{
+			ToEmail: to,
+			Subject: subject,
+			HTML:    htmlBody,
+			Text:    strings.TrimSpace(text),
+		})
+	}
 	if err != nil {
 		m.log.Error("send email failed", "to", to, "subject", subject, "error", err)
 	}

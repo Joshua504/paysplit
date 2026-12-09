@@ -98,7 +98,7 @@ Browser end-to-end (Playwright, 430 × 900):
 
 ## Blockers and follow-ups
 
-- **Brevo sender** must be verified before real OTP/reset emails reach inboxes. In development the code/link is logged and the flow works without email.
+- **Email provider.** Mailgun support is implemented and preferred. Add `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, the correct region base URL and optionally `MAILGUN_FROM`. Until a provider is active, OTPs/reset links remain available in the development log. Brevo remains a fallback but is currently blocked by account activation (`403 SMTP account is not yet activated`).
 - **Camera access** requires HTTPS outside localhost. The upload fallback keeps the flow usable.
 - **Dojah production credits** and a live API key/base URL are needed for go-live; sandbox BVN/NIN/liveness all work.
 - **Sentry DSN** is still empty; errors currently go to structured logs.

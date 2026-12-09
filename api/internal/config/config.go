@@ -34,6 +34,11 @@ type Config struct {
 	DojahSecretKey string
 	DojahPublicKey string
 
+	MailgunBaseURL string
+	MailgunDomain  string
+	MailgunAPIKey  string
+	MailgunFrom    string
+
 	BrevoAPIKey      string
 	BrevoSenderEmail string
 	BrevoSenderName  string
@@ -72,9 +77,17 @@ func Load() (*Config, error) {
 		DojahSecretKey: env("DOJAH_SECRET_KEY", ""),
 		DojahPublicKey: env("DOJAH_PUBLIC_KEY", ""),
 
+		MailgunBaseURL: env("MAILGUN_BASE_URL", "https://api.mailgun.net"),
+		MailgunDomain:  env("MAILGUN_DOMAIN", ""),
+		MailgunAPIKey:  env("MAILGUN_API_KEY", ""),
+		MailgunFrom:    env("MAILGUN_FROM", ""),
+
 		BrevoAPIKey:      env("BREVO_API_KEY", ""),
 		BrevoSenderEmail: env("BREVO_SENDER_EMAIL", "no-reply@paysplit.app"),
 		BrevoSenderName:  env("BREVO_SENDER_NAME", "PaySplit"),
+	}
+	if c.MailgunFrom == "" && c.MailgunDomain != "" {
+		c.MailgunFrom = "PaySplit <no-reply@" + c.MailgunDomain + ">"
 	}
 
 	if c.DatabaseURL == "" {
@@ -119,6 +132,16 @@ func (c *Config) DojahWidgetConfigured() bool {
 }
 
 func (c *Config) BrevoConfigured() bool { return c.BrevoAPIKey != "" }
+
+// MailgunConfigured reports whether Mailgun can send transactional email.
+func (c *Config) MailgunConfigured() bool {
+	return c.MailgunBaseURL != "" && c.MailgunDomain != "" && c.MailgunAPIKey != "" && c.MailgunFrom != ""
+}
+
+// EmailConfigured reports whether any transactional email provider is ready.
+func (c *Config) EmailConfigured() bool {
+	return c.MailgunConfigured() || c.BrevoConfigured()
+}
 
 func defaultDojahBaseURL(envName string) string {
 	if envName == "production" {

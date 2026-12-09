@@ -18,6 +18,7 @@ import (
 	"paysplit/api/internal/config"
 	"paysplit/api/internal/db"
 	"paysplit/api/internal/dojah"
+	"paysplit/api/internal/mailgun"
 	"paysplit/api/internal/money"
 	"paysplit/api/internal/monnify"
 	"paysplit/api/migrations"
@@ -112,7 +113,11 @@ func main() {
 	}
 
 	checkDojah(ctx, c, cfg, *dojahBVN, *dojahNIN, *dojahLiveness)
-	checkBrevo(ctx, c, cfg, *sendTestEmail)
+	if cfg.MailgunConfigured() {
+		checkMailgun(ctx, c, cfg, *sendTestEmail)
+	} else {
+		checkBrevo(ctx, c, cfg, *sendTestEmail)
+	}
 	checkWebhookSignature(c)
 
 	fmt.Println()
@@ -344,6 +349,39 @@ func loadImage(path string) (string, error) {
 		value = value[i+len("base64,"):]
 	}
 	return value, nil
+}
+
+func checkMailgun(ctx context.Context, c *checker, cfg *config.Config, sendTo string) {
+	client := mailgun.New(cfg.MailgunBaseURL, cfg.MailgunDomain, cfg.MailgunAPIKey, cfg.MailgunFrom)
+	domain, err := client.CheckDomain(ctx)
+	if err != nil {
+		c.add("mailgun domain", fail, "%v", err)
+		return
+	}
+	if domain.State != "active" {
+		c.add("mailgun domain", fail, "%s is %s; verify the DNS records", domain.Name, domain.State)
+		return
+	}
+	note := domain.Type
+	if domain.Type == "sandbox" {
+		note = "sandbox · only authorised recipients can receive"
+	}
+	c.add("mailgun domain", pass, "%s · %s", domain.Name, note)
+	if sendTo == "" {
+		c.add("mailgun email", pass, "domain active; pass -send-test-email to send")
+		return
+	}
+	id, err := client.Send(ctx, mailgun.Email{
+		ToEmail: sendTo,
+		Subject: "PaySplit email check",
+		HTML:    "<p>This is a PaySplit provider check.</p>",
+		Text:    "This is a PaySplit provider check.",
+	})
+	if err != nil {
+		c.add("mailgun email", fail, "%v", err)
+		return
+	}
+	c.add("mailgun email", pass, "sent to %s (id %s)", sendTo, id)
 }
 
 func checkBrevo(ctx context.Context, c *checker, cfg *config.Config, sendTo string) {

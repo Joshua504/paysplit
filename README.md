@@ -15,7 +15,7 @@ Built for the Talent Nation assessment. Nigeria, NGN only. Money is stored as in
 | Database | Postgres 18 on Neon |
 | Payments | Monnify sandbox (reserved accounts, transfers) |
 | KYC | Dojah (BVN/NIN + liveness widget) |
-| Email | Brevo HTTP API |
+| Email | Mailgun (Brevo fallback) |
 | Monitoring | Sentry |
 | Jobs | River (Phase 4) |
 
@@ -67,7 +67,7 @@ Useful commands:
 | Command | Purpose |
 | --- | --- |
 | `make migrate-status` | show applied and pending migrations |
-| `make providercheck` | verify DB, Monnify, Dojah, Brevo and webhook signing |
+| `make providercheck` | verify DB, Monnify, Dojah, Mailgun/Brevo and webhook signing |
 | `make test` | Go tests + Vitest |
 | `make build` | API binary + production web bundle |
 | `make lint` | `go vet` + ESLint |
@@ -159,7 +159,8 @@ Verified on 9 December 2026 against the configured sandbox:
 | Monnify name enquiry | Adapter works; sandbox returned "invalid account details" for test numbers |
 | Monnify transfer | Blocked: disbursements not enabled on the account |
 | Monnify webhook signature | Pass (published HMAC-SHA512 vector) |
-| Brevo API key | Pass |
+| Brevo API key | Valid, but transactional sending is blocked pending Brevo account activation |
+| Mailgun | Adapter built; add credentials to test |
 | Webhook store + duplicate handling | Pass (local simulated events, duplicate detected) |
 | Dojah KYC | Pass: app id/public key present; sandbox BVN matched and NIN lookup returned a record |
 
@@ -168,7 +169,8 @@ Actions needed before the Phase 1 exit check can pass in full:
 1. **Monnify disbursements.** Enable *Disbursements to third party accounts* in Settings → Preferences. Then email `integration-support@monnify.com` to (a) waive payout MFA/OTP for automated transfers and (b) whitelist the server's static IP. Set `MONNIFY_WALLET_ACCOUNT` to the funding wallet.
 2. **Webhook delivery.** Configure the Monnify sandbox webhook URL to `https://<api-host>/api/v1/webhooks/monnify` and run a simulator payment. The local receiver and dedupe path are already proven with signed/simulated payloads.
 3. **Sentry, Render, Vercel.** Create the projects and add `SENTRY_DSN`; deployment is Phase 7.
-4. **Brevo sender.** Verify `no-reply@paysplit.app` (or change `BREVO_SENDER_EMAIL`) before real email sends.
+4. **Mailgun (preferred).** Add `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, the correct `MAILGUN_BASE_URL` (US or EU) and optionally `MAILGUN_FROM`. Sandbox domains only send to authorised recipients; a custom domain must have its DNS records verified.
+5. **Brevo fallback.** Brevo is kept as a fallback but currently blocks sending with `403 SMTP account is not yet activated` / `sending platform disabled`. Activate the account or verify its domain before relying on it.
 
 The liveness step is built as a camera capture that sends a selfie to Dojah’s liveness endpoint and is confirmed server-side. Real email delivery still needs the Brevo sender verified; development logs verification codes for local testing.
 
@@ -188,7 +190,8 @@ All secrets live in `.env` server-side and are never included in the web build.
 | `MONNIFY_WALLET_ACCOUNT` | source wallet for disbursements |
 | `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `DOJAH_PUBLIC_KEY` | KYC API credentials and browser widget public key |
 | `DOJAH_BASE_URL` | optional; sandbox outside production, live in production |
-| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | email |
+| `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_BASE_URL`, `MAILGUN_FROM` | Mailgun email credentials and sender |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Brevo fallback email |
 
 ## Design system
 
