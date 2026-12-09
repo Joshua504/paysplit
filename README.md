@@ -185,7 +185,7 @@ Accessibility baseline: skip link, semantic landmarks, visible focus, labelled f
 - **Phase 2 — Auth and onboarding:** next.
 - Phases 3–7: not started.
 
-See [docs/PHASE-CHECKLIST.md](docs/PHASE-CHECKLIST.md) for the full plan and [docs/PHASE-1.md](docs/PHASE-1.md) for this phase's evidence.
+See [docs/PHASE-CHECKLIST.md](docs/PHASE-CHECKLIST.md) for the full plan, [docs/PHASE-1.md](docs/PHASE-1.md) for this phase's evidence, and [docs/IMPLEMENTATION-LOG.md](docs/IMPLEMENTATION-LOG.md) for a file-by-file explanation of what was built and why.
 
 ## Security notes
 
