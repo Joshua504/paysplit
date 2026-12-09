@@ -6,7 +6,15 @@ import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { ApiError } from '@/lib/api'
 import { forgotPassword } from './api'
-import { AuthButton, AuthError, AuthField, AuthHeading, BackLink } from './ui'
+import {
+  AuthButton,
+  AuthError,
+  AuthField,
+  AuthHeading,
+  AuthLogo,
+  AuthModal,
+  ModalClose,
+} from './ui'
 
 const schema = z.object({
   email: z.string().trim().email('Enter a valid email address.'),
@@ -30,27 +38,30 @@ export function ForgotPasswordPage() {
   const apiError = mutation.error instanceof ApiError ? mutation.error : null
 
   return (
-    <div className="flex flex-1 flex-col">
-      <BackLink to="/login" />
-      <div className="mt-7">
-        <AuthHeading title="Forgot Password" subtitle="Enter your registered email to reset password" />
-      </div>
+    <AuthModal>
+      <ModalClose />
+      <AuthLogo />
+      <AuthHeading
+        className="mt-4"
+        title="Forgot password"
+        subtitle="Enter your registered email to reset your password"
+      />
 
       {sent ? (
         <div className="mt-8 space-y-5">
-          <p className="rounded-lg bg-[#EAFFED] px-3 py-2 text-[12px] leading-relaxed text-[#589E67]">
+          <p className="rounded-lg bg-[#EAFFED] px-4 py-3 text-[13px] leading-relaxed text-[#589E67]">
             {sent}
           </p>
           <Link
             to="/login"
-            className="flex h-11 w-full items-center justify-center rounded-lg bg-[#33A7F5] text-[13px] font-semibold text-white hover:bg-[#1E9AE8]"
+            className="flex h-[54px] w-full items-center justify-center rounded-xl bg-[#33A7F5] text-[15px] font-semibold text-white hover:bg-[#1E9AE8]"
           >
             Back to sign in
           </Link>
         </div>
       ) : (
         <form
-          className="mt-8 space-y-4"
+          className="mt-8 space-y-5"
           onSubmit={handleSubmit((values) => mutation.mutate(values))}
           noValidate
         >
@@ -63,9 +74,17 @@ export function ForgotPasswordPage() {
             {...register('email')}
           />
           <AuthError>{apiError?.message}</AuthError>
-          <AuthButton loading={mutation.isPending}>Continue</AuthButton>
+          <div className="border-t border-[#E4E4E4] pt-6">
+            <AuthButton loading={mutation.isPending}>Continue</AuthButton>
+          </div>
+          <p className="text-center text-[13px] text-[#6F7472]">
+            Remembered it?{' '}
+            <Link to="/login" className="font-medium text-[#33A7F5] underline underline-offset-2">
+              Sign In
+            </Link>
+          </p>
         </form>
       )}
-    </div>
+    </AuthModal>
   )
 }

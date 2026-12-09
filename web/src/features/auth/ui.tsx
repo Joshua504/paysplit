@@ -1,54 +1,89 @@
 import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Link, Outlet } from 'react-router-dom'
-import { ArrowLeft, Check, Eye, EyeOff, LoaderCircle } from 'lucide-react'
+import { Eye, EyeOff, LoaderCircle, X } from 'lucide-react'
+import { PaysplitMark } from '@/components/Brand'
 import { cn } from '@/lib/cn'
 
-/** Centred mobile-first card used by every auth and onboarding screen. */
-export function AuthFrame() {
+/** Dark marketing backdrop with the authentication modal centred over it. */
+export function AuthBackdrop() {
   return (
-    <div className="min-h-dvh bg-[#F7F8FA] sm:bg-[radial-gradient(70%_80%_at_50%_0%,#EAF6FF_0%,#F7F8FA_60%)]">
-      <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5 py-6 sm:justify-center sm:py-10">
-        <div className="flex flex-1 flex-col sm:flex-none sm:rounded-[28px] sm:border sm:border-[#E4E4E4] sm:bg-white sm:p-8 sm:shadow-[0_28px_70px_-40px_rgba(23,25,24,0.35)]">
-          <Outlet />
-        </div>
+    <div className="relative min-h-dvh overflow-hidden bg-[#071019]">
+      <img
+        src="/auth-bg.png"
+        alt=""
+        className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover md:block"
+      />
+      <div className="pointer-events-none absolute inset-0 bg-[#071019]/20" />
+      <div className="relative flex min-h-dvh items-center justify-center px-4 py-8 sm:px-6">
+        <Outlet />
       </div>
     </div>
   )
 }
 
-export function AuthTopLink({
-  text,
-  linkText,
-  to,
+export function AuthModal({
+  children,
+  size = 'default',
+  className,
 }: {
-  text: string
-  linkText: string
-  to: string
+  children: ReactNode
+  size?: 'default' | 'success'
+  className?: string
 }) {
   return (
-    <p className="text-center text-[12px] text-[#555653]">
-      {text}{' '}
-      <Link to={to} className="font-medium text-[#33A7F5] hover:underline">
-        {linkText}
-      </Link>
-    </p>
+    <div
+      className={cn(
+        'relative w-full rounded-[24px] bg-white px-6 py-7 shadow-[0_32px_90px_-30px_rgba(0,0,0,0.65)] sm:px-10 sm:py-8',
+        size === 'default' ? 'max-w-[540px]' : 'max-w-[803px]',
+        className,
+      )}
+    >
+      {children}
+    </div>
   )
+}
+
+export function ModalClose({ to = '/login' }: { to?: string }) {
+  return (
+    <Link
+      to={to}
+      aria-label="Close"
+      className="absolute right-5 top-5 grid size-8 place-items-center rounded-lg text-[#555653] transition-colors hover:bg-[#F4F4F3] hover:text-[#171918] sm:right-6 sm:top-6"
+    >
+      <X className="size-5" aria-hidden="true" />
+    </Link>
+  )
+}
+
+export function AuthLogo({ className }: { className?: string }) {
+  return <PaysplitMark tone="black" className={cn('mx-auto size-11', className)} />
 }
 
 export function AuthHeading({
   title,
   subtitle,
-  centered = true,
+  className,
+  size = 'default',
 }: {
   title: string
   subtitle?: string
-  centered?: boolean
+  className?: string
+  size?: 'default' | 'compact'
 }) {
   return (
-    <div className={centered ? 'text-center' : ''}>
-      <h1 className="text-[22px] font-bold leading-tight tracking-[-0.02em] text-[#171918]">{title}</h1>
+    <div className={cn('text-center', className)}>
+      <h1
+        className={cn(
+          'font-bold leading-tight tracking-[-0.02em] text-[#171918]',
+          size === 'compact' ? 'text-[22px] sm:text-[24px]' : 'text-[27px] sm:text-[32px]',
+        )}
+      >
+        {title}
+      </h1>
       {subtitle && (
-        <p className="mt-1.5 text-[12px] leading-relaxed text-[#7C7C7C]">{subtitle}</p>
+        <p className="mx-auto mt-2 max-w-[430px] text-[14px] leading-relaxed text-[#6F7472] sm:text-[15px]">
+          {subtitle}
+        </p>
       )}
     </div>
   )
@@ -67,22 +102,22 @@ export function AuthField({
 }) {
   return (
     <label className="block">
-      <span className="text-[12px] font-medium text-[#171918]">{label}</span>
+      <span className="text-[14px] font-medium text-[#171918] sm:text-[15px]">{label}</span>
       <input
         aria-invalid={error ? true : undefined}
         className={cn(
-          'mt-1.5 h-11 w-full rounded-lg border bg-white px-3.5 text-[13px] text-[#171918] outline-none transition-colors placeholder:text-[#A0A5A3]',
+          'mt-2 h-[52px] w-full rounded-xl border bg-white px-4 text-[15px] text-[#171918] outline-none transition-colors placeholder:text-[#A0A5A3]',
           error
             ? 'border-[#E65D48] focus:border-[#E65D48]'
-            : 'border-[#E4E4E4] focus:border-[#33A7F5] focus:ring-2 focus:ring-[#33A7F5]/15',
+            : 'border-[#D9D9D9] focus:border-[#33A7F5] focus:ring-2 focus:ring-[#33A7F5]/15',
           className,
         )}
         {...props}
       />
       {error ? (
-        <span className="mt-1 block text-[11px] text-[#E65D48]">{error}</span>
+        <span className="mt-1 block text-[12px] text-[#E65D48]">{error}</span>
       ) : hint ? (
-        <span className="mt-1 block text-[11px] text-[#7C7C7C]">{hint}</span>
+        <span className="mt-1 block text-[12px] text-[#6F7472]">{hint}</span>
       ) : null}
     </label>
   )
@@ -96,16 +131,16 @@ export function AuthPasswordField({
   const [visible, setVisible] = useState(false)
   return (
     <label className="block">
-      <span className="text-[12px] font-medium text-[#171918]">{label}</span>
-      <span className="relative mt-1.5 block">
+      <span className="text-[14px] font-medium text-[#171918] sm:text-[15px]">{label}</span>
+      <span className="relative mt-2 block">
         <input
           type={visible ? 'text' : 'password'}
           aria-invalid={error ? true : undefined}
           className={cn(
-            'h-11 w-full rounded-lg border bg-white pl-3.5 pr-11 text-[13px] text-[#171918] outline-none transition-colors placeholder:text-[#A0A5A3]',
+            'h-[52px] w-full rounded-xl border bg-white pl-4 pr-12 text-[15px] text-[#171918] outline-none transition-colors placeholder:text-[#A0A5A3]',
             error
               ? 'border-[#E65D48] focus:border-[#E65D48]'
-              : 'border-[#E4E4E4] focus:border-[#33A7F5] focus:ring-2 focus:ring-[#33A7F5]/15',
+              : 'border-[#D9D9D9] focus:border-[#33A7F5] focus:ring-2 focus:ring-[#33A7F5]/15',
           )}
           {...props}
         />
@@ -113,12 +148,12 @@ export function AuthPasswordField({
           type="button"
           onClick={() => setVisible((value) => !value)}
           aria-label={visible ? 'Hide password' : 'Show password'}
-          className="absolute inset-y-0 right-0 grid w-10 place-items-center text-[#7C7C7C] hover:text-[#171918]"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center text-[#6F7472] hover:text-[#171918]"
         >
-          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          {visible ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
         </button>
       </span>
-      {error && <span className="mt-1 block text-[11px] text-[#E65D48]">{error}</span>}
+      {error && <span className="mt-1 block text-[12px] text-[#E65D48]">{error}</span>}
     </label>
   )
 }
@@ -135,7 +170,7 @@ export function AuthButton({
       disabled={props.disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#33A7F5] text-[13px] font-semibold text-white transition-colors hover:bg-[#1E9AE8] disabled:pointer-events-none disabled:opacity-60',
+        'flex h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-[#33A7F5] text-[15px] font-semibold text-white transition-colors hover:bg-[#1E9AE8] disabled:pointer-events-none disabled:opacity-60',
         className,
       )}
       {...props}
@@ -149,61 +184,9 @@ export function AuthButton({
 export function AuthError({ children }: { children?: ReactNode }) {
   if (!children) return null
   return (
-    <p role="alert" className="rounded-lg bg-[#FFEDE8] px-3 py-2 text-[12px] leading-relaxed text-[#C94830]">
+    <p role="alert" className="rounded-lg bg-[#FFEDE8] px-3 py-2 text-[13px] leading-relaxed text-[#C94830]">
       {children}
     </p>
-  )
-}
-
-export function BackLink({ to, label = 'Back' }: { to: string; label?: string }) {
-  return (
-    <Link
-      to={to}
-      aria-label={label}
-      className="grid size-9 place-items-center rounded-lg border border-[#E4E4E4] text-[#171918] transition-colors hover:bg-[#F7F8FA]"
-    >
-      <ArrowLeft className="size-4" aria-hidden="true" />
-    </Link>
-  )
-}
-
-export function StepIndicator({
-  steps,
-  current,
-}: {
-  steps: string[]
-  current: number
-}) {
-  return (
-    <div className="flex items-center rounded-lg border border-[#E4E4E4] bg-white px-4 py-3">
-      {steps.map((step, index) => {
-        const done = index < current
-        const active = index === current
-        return (
-          <div key={step} className={cn('flex items-center', index < steps.length - 1 && 'flex-1')}>
-            <span
-              className={cn(
-                'grid size-6 shrink-0 place-items-center rounded-full border text-[10px] font-semibold',
-                done && 'border-[#33A7F5] bg-[#33A7F5] text-white',
-                active && 'border-[#33A7F5] bg-white text-[#33A7F5]',
-                !done && !active && 'border-[#D6D6D6] bg-white text-[#A0A5A3]',
-              )}
-              aria-label={`${step}${done ? ' complete' : active ? ' current' : ''}`}
-            >
-              {done ? <Check className="size-3" aria-hidden="true" /> : index + 1}
-            </span>
-            {index < steps.length - 1 && (
-              <span
-                className={cn(
-                  'mx-2 h-px flex-1',
-                  index < current ? 'bg-[#33A7F5]' : 'bg-[#E4E4E4]',
-                )}
-              />
-            )}
-          </div>
-        )
-      })}
-    </div>
   )
 }
 

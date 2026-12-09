@@ -14,7 +14,7 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { DesignSystemPage } from '@/features/design/DesignSystemPage'
 import { ComingSoonPage } from '@/features/placeholder/ComingSoonPage'
 import { NotFoundPage } from '@/features/placeholder/NotFoundPage'
-import { AuthFrame } from '@/features/auth/ui'
+import { AuthBackdrop } from '@/features/auth/ui'
 import { RequireAuth, RequireGuest } from '@/features/auth/guards'
 import { SplashPage } from '@/features/auth/SplashPage'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -46,7 +46,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<SplashPage />} />
 
-            <Route element={<AuthFrame />}>
+            <Route element={<AuthBackdrop />}>
               <Route element={<RequireGuest />}>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
@@ -59,14 +59,15 @@ export default function App() {
             <Route element={<RequireAuth />}>
               <Route path="/dashboard" element={<DashboardPage />} />
 
-              <Route element={<AuthFrame />}>
+              <Route element={<AuthBackdrop />}>
                 <Route path="/onboarding" element={<OnboardingSuccessPage />} />
-                <Route path="/onboarding/profile" element={<ProfileBasicsPage />} />
-                <Route path="/onboarding/identity" element={<IdentityPage />} />
-                <Route path="/onboarding/liveness" element={<LivenessPage />} />
-                <Route path="/onboarding/complete" element={<KYCCompletePage />} />
-                <Route path="/onboarding/setup" element={<SetupPlaceholderPage />} />
               </Route>
+
+              <Route path="/onboarding/profile" element={<ProfileBasicsPage />} />
+              <Route path="/onboarding/identity" element={<IdentityPage />} />
+              <Route path="/onboarding/liveness" element={<LivenessPage />} />
+              <Route path="/onboarding/complete" element={<KYCCompletePage />} />
+              <Route path="/onboarding/setup" element={<SetupPlaceholderPage />} />
 
               <Route element={<AppShell />}>
               <Route

@@ -194,7 +194,9 @@ All secrets live in `.env` server-side and are never included in the web build.
 
 The dashboard follows the supplied Paysplit Figma reference: white top navigation, a dark hero with a notification carousel, balance and stat cards, the cash-flow chart, activity table, salary-partition donut and wallet list. It uses the `ps-*` colour tokens in `src/index.css` and the embedded reference avatar.
 
-The auth and KYC screens follow the Figma mobile frames: welcome back, create account, check your email, forgot/reset password, account success, profile basics, identity verification, camera liveness and identity approved. The sign-up design omitted password fields, so password + confirmation were added to satisfy the PRD and the password login flow.
+The auth screens follow the **Web App design** frames: a dimmed marketing backdrop with the login, create-account, OTP and account-success modals. KYC follows the desktop two-column layout: Complete KYC header, left step rail and right form card for profile basics, identity verification, biometric liveness and the approved modal.
+
+The create-account frame omitted password fields, so password + confirmation were added to satisfy the PRD and the password login flow. The earlier mobile App Design frames are kept under `docs/figma/phase-2/` only as references.
 
 The original warm-paper token set and component inventory remain at `/design` while later screens wait for their designs.
 

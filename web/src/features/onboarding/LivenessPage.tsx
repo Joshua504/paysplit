@@ -3,10 +3,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Camera, LoaderCircle, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '@/lib/api'
-import { submitLiveness } from '@/features/auth/api'
+import { submitLiveness, type User } from '@/features/auth/api'
 import { meQueryKey } from '@/features/auth/useSession'
-import type { User } from '@/features/auth/api'
-import { AuthButton, AuthError, BackLink, StepIndicator } from '@/features/auth/ui'
+import { AuthButton, AuthError } from '@/features/auth/ui'
+import { KYCFrame } from './KYCLayout'
 
 export function LivenessPage() {
   const navigate = useNavigate()
@@ -27,7 +27,7 @@ export function LivenessPage() {
     const media = navigator.mediaDevices
     if (!media) return
     media
-      .getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 720 } }, audio: false })
+      .getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
       .then((stream) => {
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop())
@@ -80,8 +80,8 @@ export function LivenessPage() {
     }
     const size = Math.min(video.videoWidth, video.videoHeight)
     const canvas = document.createElement('canvas')
-    canvas.width = 640
-    canvas.height = 640
+    canvas.width = 720
+    canvas.height = 720
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     ctx.drawImage(
@@ -92,10 +92,10 @@ export function LivenessPage() {
       size,
       0,
       0,
-      640,
-      640,
+      720,
+      720,
     )
-    submitImage(canvas.toDataURL('image/jpeg', 0.85))
+    submitImage(canvas.toDataURL('image/jpeg', 0.86))
   }
 
   const uploadImage = (file?: File | null) => {
@@ -108,25 +108,15 @@ export function LivenessPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="flex items-center gap-3">
-        <BackLink to="/onboarding/identity" />
-        <h1 className="text-[17px] font-semibold text-[#171918]">Profile Verification</h1>
-      </div>
-
-      <div className="mt-5">
-        <StepIndicator steps={['Profile', 'Identity', 'Liveness']} current={2} />
-      </div>
-
-      <div className="mt-7 text-center">
-        <h2 className="text-[18px] font-semibold text-[#171918]">Checking your Face</h2>
-        <p className="mx-auto mt-1.5 max-w-[290px] text-[12px] leading-relaxed text-[#7C7C7C]">
-          Keep your face within the frame and follow the instructions.
-        </p>
-      </div>
-
-      <div className="mt-6 flex flex-col items-center">
-        <div className="relative h-[340px] w-[260px] overflow-hidden rounded-[50%] border-2 border-dashed border-[#33A7F5]/70 bg-[#0B1119]">
+    <KYCFrame
+      step={2}
+      previous="/onboarding/identity"
+      skip="/dashboard"
+      title="Biometric Liveness Verification"
+      description="Ensure you are in good lighting. Look directly into the camera frame."
+    >
+      <div className="flex flex-1 flex-col">
+        <div className="relative h-[300px] w-full overflow-hidden rounded-[12px] bg-[#EAF6FF] sm:h-[310px]">
           {preview ? (
             <img src={preview} alt="Captured selfie" className="h-full w-full object-cover" />
           ) : (
@@ -139,50 +129,59 @@ export function LivenessPage() {
               className="h-full w-full scale-x-[-1] object-cover"
             />
           )}
+
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 size-[240px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[#11B01E] sm:size-[250px]"
+          />
+
           {mutation.isPending && (
-            <span className="absolute inset-0 grid place-items-center bg-[#0B1119]/55 text-white">
-              <LoaderCircle className="size-7 animate-spin" aria-label="Verifying photo" />
+            <span className="absolute inset-0 grid place-items-center bg-[#0B1119]/45 text-white">
+              <LoaderCircle className="size-8 animate-spin" aria-label="Verifying photo" />
             </span>
           )}
+
           {cameraError && !preview && (
-            <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#F7F8FA] px-6 text-center text-[11px] text-[#7C7C7C]">
-              <Camera className="size-8 text-[#33A7F5]" aria-hidden="true" />
+            <span className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#F7F8FA] px-8 text-center text-[13px] text-[#6F7472]">
+              <Camera className="size-9 text-[#33A7F5]" aria-hidden="true" />
               {cameraError}
             </span>
           )}
         </div>
 
-        <div className="mt-5 w-full max-w-[280px] space-y-2">
-          <AuthButton
-            type="button"
-            loading={mutation.isPending}
-            disabled={Boolean(cameraError) || Boolean(preview)}
-            onClick={takeShot}
-          >
-            Take Shot
-          </AuthButton>
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="flex w-full items-center justify-center gap-1.5 text-[11px] font-medium text-[#7C7C7C] hover:text-[#171918]"
-          >
-            <Upload className="size-3.5" aria-hidden="true" />
-            Upload a photo instead
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            capture="user"
-            className="hidden"
-            onChange={(event) => uploadImage(event.target.files?.[0])}
-          />
+        <p className="mt-4 text-center text-[13px] text-[#171918]">Position your face inside the oval</p>
+
+        <AuthButton
+          className="mt-5"
+          type="button"
+          loading={mutation.isPending}
+          disabled={Boolean(cameraError) || Boolean(preview)}
+          onClick={takeShot}
+        >
+          Take shot
+        </AuthButton>
+
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          className="mt-3 flex items-center justify-center gap-1.5 text-[12px] font-medium text-[#6F7472] hover:text-[#171918]"
+        >
+          <Upload className="size-3.5" aria-hidden="true" />
+          Upload a photo instead
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          capture="user"
+          className="hidden"
+          onChange={(event) => uploadImage(event.target.files?.[0])}
+        />
+
+        <div className="mt-4">
+          <AuthError>{localError}</AuthError>
         </div>
       </div>
-
-      <div className="mt-5">
-        <AuthError>{localError}</AuthError>
-      </div>
-    </div>
+    </KYCFrame>
   )
 }

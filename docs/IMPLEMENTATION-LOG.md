@@ -298,7 +298,7 @@ After the initial foundation, the dashboard was rebuilt to match the supplied SV
 
 ## 10. Phase 2 — auth, KYC and onboarding
 
-The Figma file is now readable through `FIGMA_TOKEN`. The Phase 2 frames were exported into `docs/figma/phase-2/` and used as the visual reference. The dashboard node in the original link is a small “Revenue bar” rectangle, not a frame.
+The Figma file is readable through `FIGMA_TOKEN`. The first Phase 2 pass used the App Design mobile frames (`docs/figma/phase-2/`). After review, those were replaced by the Web App design Authentication and KYC sections (`docs/figma/web-app/`), rebuilt as desktop modals and a two-column KYC layout. The dashboard node in the original link is a small “Revenue bar” rectangle, not a frame.
 
 ### Backend files
 
@@ -334,3 +334,40 @@ The Figma file is now readable through `FIGMA_TOKEN`. The Phase 2 frames were ex
 - Liveness uses a custom camera/upload screen and Dojah’s server-side liveness API rather than the hosted widget, matching the supplied oval “Take Shot” design.
 - The salary-income step is deferred to Phase 3; the KYC-complete button lands on a small setup placeholder.
 - Dashboard greeting and date are live rather than fixed to Paul/25 Dec.
+
+
+---
+
+## 11. Web design correction (auth + KYC)
+
+The first auth/KYC frontend used the 390×844 App Design frames and was therefore the wrong format for a web app. It was replaced entirely; the backend did not change.
+
+### Source frames
+
+Pulled from **Web App design → User Flow**:
+
+- Authentication: marketing frame `6239:53804`, login modal `6016:25416`, create account `6016:25789`, OTP `6016:26064`, success `6026:26835`.
+- KYC: `6096:31261`, `6101:32131`, `6517:12778`, `6101:32361`, `6101:32605`, `6412:10465`, plus the approved modal `6101:33210`.
+- Exported previews live in `docs/figma/web-app/`.
+
+### Frontend changes
+
+- **`web/src/features/auth/ui.tsx`** — replaced the mobile auth frame with `AuthBackdrop` (blurred marketing image, centred modal), `AuthModal` (540 px auth, 803 px success), desktop fields and buttons.
+- **`web/public/auth-bg.png`** — the blurred desktop marketing backdrop exported from the design.
+- **Login** — 540 px modal with black Paysplit mark, email/password, remember checkbox, forgot link, Confirm and Create One footer.
+- **Create Account** — first/last row, email, password + confirmation (added because the PRD and login require a password), Confirm and Sign In footer.
+- **Check Your Email** — six 50 px code boxes, resend link, Verify email.
+- **Account success** — 803 px modal with large check, rays, two horizontal step cards and the dashboard/KYC actions.
+- **KYC** — `KYCLayout` implements the desktop `Complete KYC` header, breadcrumb, grey outer panel, light-blue step rail with ID-card mark, Previous/Skip bar and white form card.
+- **Profile Basics** — country and +234 phone.
+- **Identity** — Nigeria/International region cards (International disabled), BVN/NIN segmented method, identifier and encryption note, Verify BVN/NIN.
+- **Liveness** — wide camera panel with green face ring, Take shot, upload fallback.
+- **Approved** — 415 px overlay modal over the dimmed liveness page.
+- **`TopNav`** — added a `kyc` mode with `My Wallet` and the bell/search order from the design.
+
+### Verification
+
+- Desktop screenshots at 1440 × 951 compared with the exported frames.
+- Full desktop E2E: register → OTP → account success → profile → BVN → liveness → approved → dashboard.
+- Mobile at 390 px has no horizontal overflow on auth or route-guard screens.
+- Build, lint and Go tests pass.

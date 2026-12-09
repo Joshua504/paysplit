@@ -32,3 +32,23 @@ GET https://api.figma.com/v1/images/{key}?ids={node}&format=svg&scale=1
 ```
 
 Use `X-Figma-Token: $FIGMA_TOKEN`. Node IDs use a colon (`6003:23395`) in the API; the share URL displays a dash (`6003-23395`).
+
+## Web App design — Authentication and KYC
+
+Exported previews are in `web-app/`. The current auth/KYC UI is built from these frames, not the mobile `phase-2/` frames.
+
+| File | Figma node | Screen |
+| --- | --- | --- |
+| `web-app/auth-background.png` | `6239:53804` | Blurred marketing backdrop |
+| `web-app/modal-login.png` | `6016:25416` | Login modal |
+| `web-app/modal-signup.png` | `6016:25789` | Create account modal |
+| `web-app/modal-otp.png` | `6016:26064` | Check your email modal |
+| `web-app/modal-success.png` | `6026:26835` | Account success modal |
+| `web-app/kyc-01-profile.png` | `6096:31261` | Profile Basics |
+| `web-app/kyc-02-identity.png` | `6101:32131` | Identity Verification |
+| `web-app/kyc-03.png` | `6517:12778` | Identity variant |
+| `web-app/kyc-04-liveness.png` | `6101:32361` | Liveness |
+| `web-app/kyc-05-liveness-face.png` | `6101:32605` | Liveness with face guide |
+| `web-app/kyc-06-approved.png` | `6412:10465` | Approved background |
+
+The `phase-2/` folder contains the earlier mobile App Design references and is not the implementation target.

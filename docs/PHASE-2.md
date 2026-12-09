@@ -77,7 +77,8 @@ Browser end-to-end (Playwright, 430 × 900):
 - Logout and login with the new password
 - Forgot/reset flow with a new password
 - Unauthenticated `/dashboard` redirects to `/login`
-- No horizontal overflow at 390 px on any auth page
+- Desktop layouts checked at 1440 × 951 against the Web App design frames
+- No horizontal overflow at 390 px on auth, KYC or route-guard screens
 
 ## Tests
 
@@ -88,10 +89,11 @@ Browser end-to-end (Playwright, 430 × 900):
 
 ## Design notes and deliberate deviations
 
-1. **Password fields added to Create Account.** The supplied Figma frame only has first name, last name and email, but the login screen needs a password and the PRD requires password + confirmation. The fields sit in the same visual language.
-2. **Liveness is a custom camera capture, not the hosted Dojah widget.** It matches the supplied oval face frame and “Take Shot” screen. The selfie is checked by Dojah's `/ml/liveness` endpoint server-side; a widget result lookup adapter also exists. This verifies liveness but does not perform a BVN-photo face match. That stronger check would require holding the raw BVN/NIN between steps, which the PRD forbids.
+1. **Password fields added to Create Account.** The Web App modal only has first name, last name and email, but the login modal needs a password and the PRD requires password + confirmation. The fields sit in the same visual language.
+2. **Liveness is a custom camera capture, not the hosted Dojah widget.** It matches the supplied desktop camera frame and green face guide. The selfie is checked by Dojah's `/ml/liveness` endpoint server-side; a widget result lookup adapter also exists. This verifies liveness but does not perform a BVN-photo face match. That stronger check would require holding the raw BVN/NIN between steps, which the PRD forbids.
 3. **Salary income screen is deferred.** The Figma flow continues to employer, salary amount and payday, but those belong to Phase 3 salary-account provisioning. The KYC-complete CTA currently lands on a small “Setup Checklist” placeholder.
 4. **Dashboard date and name are live.** The Figma dashboard has fixed “Paul” data; the implemented page uses the signed-in user's first name and today's date. Sample financial figures remain until Phase 3.
+5. **Web design correction.** The first Phase 2 pass used the App Design mobile frames. After review, the Web App design Authentication and KYC sections were pulled into `docs/figma/web-app/` and the UI was rebuilt as desktop modals and the two-column KYC layout.
 
 ## Blockers and follow-ups
 

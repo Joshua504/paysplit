@@ -4,7 +4,14 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/lib/api'
 import { resendVerification, verifyEmail } from './api'
 import { meQueryKey } from './useSession'
-import { AuthButton, AuthError, AuthHeading, BackLink } from './ui'
+import {
+  AuthButton,
+  AuthError,
+  AuthHeading,
+  AuthLogo,
+  AuthModal,
+  ModalClose,
+} from './ui'
 
 export function VerifyEmailPage() {
   const [params] = useSearchParams()
@@ -74,18 +81,22 @@ export function VerifyEmailPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
-      <BackLink to="/register" />
-
-      <div className="mt-7">
-        <AuthHeading
-          title="Check Your Email"
-          subtitle={`We have sent a 6-digit code to ${email}`}
-        />
-      </div>
+    <AuthModal>
+      <ModalClose />
+      <AuthLogo />
+      <AuthHeading
+        className="mt-4"
+        title="Please check your email"
+        subtitle={`We've sent a code to ${email}`}
+        size="compact"
+      />
 
       <div className="mt-8" onPaste={handlePaste}>
-        <div className="mx-auto flex w-full max-w-[300px] justify-between gap-2" role="group" aria-label="Six-digit verification code">
+        <div
+          className="mx-auto flex w-full max-w-[370px] justify-between gap-2"
+          role="group"
+          aria-label="Six-digit verification code"
+        >
           {code.map((digit, index) => (
             <input
               key={index}
@@ -105,13 +116,13 @@ export function VerifyEmailPage() {
               autoComplete={index === 0 ? 'one-time-code' : 'off'}
               maxLength={1}
               aria-label={`Digit ${index + 1}`}
-              className="h-12 w-[42px] rounded-lg border border-[#E4E4E4] bg-white text-center text-lg font-semibold text-[#171918] outline-none focus:border-[#33A7F5] focus:ring-2 focus:ring-[#33A7F5]/15"
+              className="h-[50px] w-[50px] rounded-[10px] border border-[#D9D9D9] bg-white text-center text-[20px] font-semibold text-[#171918] outline-none focus:border-[#33A7F5] focus:ring-2 focus:ring-[#33A7F5]/15"
             />
           ))}
         </div>
       </div>
 
-      <p className="mt-4 text-center text-[12px] text-[#7C7C7C]">
+      <p className="mt-5 text-center text-[13px] text-[#6F7472]">
         Didn&apos;t get a code?{' '}
         {cooldown > 0 ? (
           <span className="font-medium text-[#33A7F5]">Resend in {cooldown}s</span>
@@ -126,23 +137,23 @@ export function VerifyEmailPage() {
           </button>
         )}
       </p>
-      {resendMessage && <p className="mt-1 text-center text-[11px] text-[#589E67]">{resendMessage}</p>}
+      {resendMessage && <p className="mt-1 text-center text-[12px] text-[#589E67]">{resendMessage}</p>}
 
-      <div className="mt-8 space-y-3">
+      <div className="mt-6 space-y-3">
         <AuthError>
           {localError || apiError?.message || (resend.error instanceof ApiError ? resend.error.message : null)}
         </AuthError>
         {apiError?.code === 'already_verified' && (
-          <p className="text-center text-[12px]">
+          <p className="text-center text-[13px]">
             <Link to="/login" className="font-medium text-[#33A7F5] hover:underline">
               Sign in instead
             </Link>
           </p>
         )}
         <AuthButton loading={mutation.isPending} onClick={submit} type="button">
-          Verify Email
+          Verify email
         </AuthButton>
       </div>
-    </div>
+    </AuthModal>
   )
 }

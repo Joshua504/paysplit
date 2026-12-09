@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
@@ -6,7 +7,16 @@ import { z } from 'zod'
 import { ApiError } from '@/lib/api'
 import { login } from './api'
 import { meQueryKey } from './useSession'
-import { AuthButton, AuthError, AuthField, AuthHeading, AuthPasswordField, AuthTopLink } from './ui'
+import {
+  AuthButton,
+  AuthError,
+  AuthField,
+  AuthHeading,
+  AuthLogo,
+  AuthModal,
+  AuthPasswordField,
+  ModalClose,
+} from './ui'
 
 const schema = z.object({
   email: z.string().trim().email('Enter a valid email address.'),
@@ -20,9 +30,10 @@ export function LoginPage() {
   const location = useLocation()
   const [params] = useSearchParams()
   const queryClient = useQueryClient()
+  const [remember, setRemember] = useState(false)
   const from =
     typeof (location.state as { from?: unknown } | null)?.from === 'string'
-      ? ((location.state as { from: string }).from)
+      ? (location.state as { from: string }).from
       : '/dashboard'
   const resetDone = params.get('reset') === '1'
 
@@ -45,9 +56,7 @@ export function LoginPage() {
     onError: (error) => {
       if (error instanceof ApiError && error.fields) {
         for (const [field, message] of Object.entries(error.fields)) {
-          if (field === 'email' || field === 'password') {
-            setError(field, { message })
-          }
+          if (field === 'email' || field === 'password') setError(field, { message })
         }
       }
     },
@@ -57,46 +66,55 @@ export function LoginPage() {
   const unverified = apiError?.code === 'email_unverified'
 
   return (
-    <div className="flex flex-1 flex-col">
-      <AuthTopLink text="Don't have an account?" linkText="Sign Up" to="/register" />
-
-      <div className="mt-10">
-        <AuthHeading title="Welcome back!" subtitle="Enter your details, to log in to your account" />
-      </div>
+    <AuthModal>
+      <ModalClose />
+      <AuthLogo />
+      <AuthHeading
+        className="mt-4"
+        title="Welcome back!"
+        subtitle="Please enter your details, to log in to your account"
+      />
 
       <form
-        className="mt-8 space-y-4"
+        className="mt-7 space-y-4"
         onSubmit={handleSubmit((values) => mutation.mutate(values))}
         noValidate
       >
         {resetDone && (
-          <p className="rounded-lg bg-[#EAFFED] px-3 py-2 text-[12px] text-[#589E67]">
+          <p className="rounded-lg bg-[#EAFFED] px-3 py-2 text-[13px] text-[#589E67]">
             Password updated. Sign in with your new password.
           </p>
         )}
 
         <AuthField
           label="Email"
-          id="login-email"
           type="email"
           placeholder="Enter your email"
           autoComplete="email"
           error={errors.email?.message}
           {...register('email')}
         />
-        <div>
-          <AuthPasswordField
-            label="Password"
-            placeholder="Enter your password"
-            autoComplete="current-password"
-            error={errors.password?.message}
-            {...register('password')}
-          />
-          <div className="mt-2 text-right">
-            <Link to="/forgot-password" className="text-[12px] font-medium text-[#33A7F5] hover:underline">
-              Forgot password
-            </Link>
-          </div>
+        <AuthPasswordField
+          label="Password"
+          placeholder="Enter your password"
+          autoComplete="current-password"
+          error={errors.password?.message}
+          {...register('password')}
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-[#171918] sm:text-[14px]">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(event) => setRemember(event.target.checked)}
+              className="size-4 rounded border-[#D9D9D9] accent-[#33A7F5]"
+            />
+            Remember for 30 days
+          </label>
+          <Link to="/forgot-password" className="text-[13px] font-medium text-[#33A7F5] hover:underline sm:text-[14px]">
+            Forgot password
+          </Link>
         </div>
 
         <AuthError>
@@ -115,8 +133,17 @@ export function LoginPage() {
           ) : null}
         </AuthError>
 
-        <AuthButton loading={mutation.isPending}>Login</AuthButton>
+        <div className="border-t border-[#E4E4E4] pt-6">
+          <AuthButton loading={mutation.isPending}>Confirm</AuthButton>
+        </div>
+
+        <p className="text-center text-[13px] text-[#6F7472] sm:text-[14px]">
+          Don&apos;t have an account?{' '}
+          <Link to="/register" className="font-medium text-[#33A7F5] underline underline-offset-2">
+            Create One
+          </Link>
+        </p>
       </form>
-    </div>
+    </AuthModal>
   )
 }

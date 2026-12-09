@@ -6,19 +6,13 @@ import { PaysplitMark } from '@/components/Brand'
 import { logout } from '@/features/auth/api'
 import { useMe } from '@/features/auth/useSession'
 
-const secondaryTabs = [
-  { label: 'Transactions', to: '/transactions' },
-  { label: 'Destination', to: '/beneficiaries' },
-  { label: 'Split Rules', to: '/rules' },
-]
-
 const notifications = [
   'Split ₦47,500 to Emergency wallet account Lorem Ipsum is simply dummy.',
   'Salary of ₦850,000 was received in your salary account.',
   'Rent 2027 rule is ready for the next salary run.',
 ]
 
-export function TopNav() {
+export function TopNav({ mode = 'app' }: { mode?: 'app' | 'kyc' }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -33,25 +27,82 @@ export function TopNav() {
     },
   })
 
+  const tabs =
+    mode === 'kyc'
+      ? [
+          { label: 'Transactions', to: '/transactions' },
+          { label: 'My Wallet', to: '/wallets' },
+          { label: 'Split Rules', to: '/rules' },
+        ]
+      : [
+          { label: 'Transactions', to: '/transactions' },
+          { label: 'Destination', to: '/beneficiaries' },
+          { label: 'Split Rules', to: '/rules' },
+        ]
+
+  const headerHeight = mode === 'kyc' ? 'h-[72px]' : 'h-[66px]'
+
+  const searchButton = (
+    <Link
+      to="/transactions"
+      aria-label="Search transactions"
+      className="grid size-10 place-items-center rounded-[10px] bg-[#F1F1F1] text-ps-ink transition-colors hover:bg-[#E8E8E8]"
+    >
+      <Search className="size-[17px]" aria-hidden="true" />
+    </Link>
+  )
+
+  const bellButton = (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setNotificationsOpen((open) => !open)}
+        aria-label="Notifications"
+        aria-expanded={notificationsOpen}
+        className="grid size-10 place-items-center rounded-[10px] bg-[#F1F1F1] text-ps-ink transition-colors hover:bg-[#E8E8E8]"
+      >
+        <Bell className="size-[17px]" aria-hidden="true" />
+      </button>
+      {notificationsOpen && (
+        <div className="absolute right-0 top-[48px] w-[310px] rounded-xl border border-ps-line bg-white p-2 shadow-[0_18px_40px_-20px_rgba(23,25,24,0.3)]">
+          {notifications.map((notification) => (
+            <Link
+              key={notification}
+              to="/transactions"
+              onClick={() => setNotificationsOpen(false)}
+              className="flex gap-2.5 rounded-lg px-3 py-2.5 text-[12px] leading-relaxed text-ps-gray hover:bg-[#F9F9F9] hover:text-ps-ink"
+            >
+              <Bell className="mt-0.5 size-3.5 shrink-0 text-ps-blue" aria-hidden="true" />
+              {notification}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+
   return (
     <header className="relative z-30 border-b border-ps-line bg-white">
-      <div className="relative mx-auto flex h-[66px] max-w-[1440px] items-center justify-between px-5 lg:px-9">
+      <div className={`relative mx-auto flex ${headerHeight} max-w-[1440px] items-center justify-between px-5 lg:px-9`}>
         <Link to="/dashboard" className="flex items-center gap-2.5" aria-label="Paysplit dashboard">
           <PaysplitMark className="size-[26px]" />
           <span className="text-[19px] font-bold tracking-[-0.03em] text-ps-ink">Paysplit</span>
         </Link>
 
-        <nav className="absolute left-[calc(50%+6px)] hidden h-full -translate-x-1/2 items-center md:flex" aria-label="Main">
+        <nav
+          className="absolute left-[calc(50%+6px)] hidden h-full -translate-x-1/2 items-center md:flex"
+          aria-label="Main"
+        >
           <Link
             to="/dashboard"
             aria-current="page"
-            className="relative flex h-[66px] w-[99px] items-center justify-center text-[15px] font-semibold text-ps-ink"
+            className="relative flex h-full w-[99px] items-center justify-center text-[15px] font-semibold text-ps-ink"
           >
             Dashboard
             <span className="absolute inset-x-0 bottom-0 h-[3px] bg-ps-blue" />
           </Link>
           <div className="flex h-[36px] items-center border border-ps-line">
-            {secondaryTabs.map((tab) => (
+            {tabs.map((tab) => (
               <Link
                 key={tab.to}
                 to={tab.to}
@@ -64,40 +115,17 @@ export function TopNav() {
         </nav>
 
         <div className="flex items-center gap-3">
-          <Link
-            to="/transactions"
-            aria-label="Search transactions"
-            className="grid size-10 place-items-center rounded-[10px] bg-[#F1F1F1] text-ps-ink transition-colors hover:bg-[#E8E8E8]"
-          >
-            <Search className="size-[17px]" aria-hidden="true" />
-          </Link>
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setNotificationsOpen((open) => !open)}
-              aria-label="Notifications"
-              aria-expanded={notificationsOpen}
-              className="grid size-10 place-items-center rounded-[10px] bg-[#F1F1F1] text-ps-ink transition-colors hover:bg-[#E8E8E8]"
-            >
-              <Bell className="size-[17px]" aria-hidden="true" />
-            </button>
-            {notificationsOpen && (
-              <div className="absolute right-0 top-[48px] w-[310px] rounded-xl border border-ps-line bg-white p-2 shadow-[0_18px_40px_-20px_rgba(23,25,24,0.3)]">
-                {notifications.map((notification) => (
-                  <Link
-                    key={notification}
-                    to="/transactions"
-                    onClick={() => setNotificationsOpen(false)}
-                    className="flex gap-2.5 rounded-lg px-3 py-2.5 text-[12px] leading-relaxed text-ps-gray hover:bg-[#F9F9F9] hover:text-ps-ink"
-                  >
-                    <Bell className="mt-0.5 size-3.5 shrink-0 text-ps-blue" aria-hidden="true" />
-                    {notification}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
+          {mode === 'kyc' ? (
+            <>
+              {bellButton}
+              {searchButton}
+            </>
+          ) : (
+            <>
+              {searchButton}
+              {bellButton}
+            </>
+          )}
 
           <div className="relative">
             <button
@@ -167,7 +195,7 @@ export function TopNav() {
           >
             Dashboard
           </Link>
-          {secondaryTabs.map((tab) => (
+          {tabs.map((tab) => (
             <Link
               key={tab.to}
               to={tab.to}
