@@ -39,6 +39,7 @@ Exported previews are in `web-app/`. The current auth/KYC UI is built from these
 
 | File | Figma node | Screen |
 | --- | --- | --- |
+| `web-app/landing-reference.png` | `6012:24297` / `6418:11594` | Desktop landing hero |
 | `web-app/auth-background.png` | `6239:53804` | Blurred marketing backdrop |
 | `web-app/modal-login.png` | `6016:25416` | Login modal |
 | `web-app/modal-signup.png` | `6016:25789` | Create account modal |

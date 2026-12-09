@@ -16,7 +16,7 @@ import { ComingSoonPage } from '@/features/placeholder/ComingSoonPage'
 import { NotFoundPage } from '@/features/placeholder/NotFoundPage'
 import { AuthBackdrop } from '@/features/auth/ui'
 import { RequireAuth, RequireGuest } from '@/features/auth/guards'
-import { SplashPage } from '@/features/auth/SplashPage'
+import { LandingPage } from '@/features/landing/LandingPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
@@ -44,7 +44,7 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<SplashPage />} />
+            <Route path="/" element={<LandingPage />} />
 
             <Route element={<AuthBackdrop />}>
               <Route element={<RequireGuest />}>

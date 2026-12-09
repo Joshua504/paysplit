@@ -43,7 +43,7 @@ export function AuthModal({
   )
 }
 
-export function ModalClose({ to = '/login' }: { to?: string }) {
+export function ModalClose({ to = '/' }: { to?: string }) {
   return (
     <Link
       to={to}

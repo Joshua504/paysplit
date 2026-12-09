@@ -371,3 +371,18 @@ Pulled from **Web App design → User Flow**:
 - Full desktop E2E: register → OTP → account success → profile → BVN → liveness → approved → dashboard.
 - Mobile at 390 px has no horizontal overflow on auth or route-guard screens.
 - Build, lint and Go tests pass.
+
+
+---
+
+## 12. Landing page
+
+The public landing page was added from the Web App design hero, separate from the auth backdrop.
+
+- **`web/src/features/landing/LandingPage.tsx`** — dark full-height hero with centred nav, four-line headline, Login/Get Started actions, App Store/Google Play badges and the laptop artwork.
+- **`web/public/landing-art.png`** — laptop/dashboard crop from the exported hero, with a left-edge mask so it blends into the dark background.
+- **`web/src/App.tsx`** — `/` now renders the landing page for visitors; authenticated users can still use Login/Get Started and are redirected by the guest guards.
+- **`web/src/features/auth/ui.tsx`** — auth modal close now returns to the landing page.
+- **`docs/figma/web-app/landing-reference.png`** — exported hero reference.
+
+The headline uses explicit line breaks to match the Figma wrapping exactly. The art is hidden on small screens, where the hero becomes a clean dark mobile layout.
