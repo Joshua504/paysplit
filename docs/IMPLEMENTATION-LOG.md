@@ -153,7 +153,10 @@ Auth, sessions, KYC status transitions, salary account provisioning, the ledger 
 
 ### 3.8 Web: features
 
-- **`web/src/features/dashboard/DashboardPage.tsx`** — Salary-account hero with copy action, monthly allocation summary, next-split preview, setup checklist, wallet cards and recent activity table, all using labelled sample data. Why: proves the information architecture and typography before real endpoints exist, and gives the reviewer something concrete to react to. The sample arithmetic is internally consistent.
+- **`web/src/features/dashboard/DashboardPage.tsx`** — The dashboard built from the supplied Figma reference: top navigation, dark hero and notification carousel, salary balance, three summary cards, cash-flow section, activity table, salary-partition donut and wallet list. Why: this is the agreed visual source of truth. Sample data is labelled, and the interactive pieces (balance visibility, tabs, search, export, notification dots) work locally.
+- **`web/src/features/dashboard/TopNav.tsx`** — Paysplit mark, centred tab bar, notification popover, search link, avatar and mobile menu. Why: the reference replaces the earlier sidebar shell on the dashboard; future screens can reuse this bar once their designs arrive.
+- **`web/src/features/dashboard/CashFlowChart.tsx`** — Responsive bar/grid chart with the reference's positive/negative cash-flow shape, month labels, selected-column marker and tooltip. Why: the chart is the most distinctive part of the dashboard and needed to match the supplied SVG without adding a charting dependency.
+- **`web/public/avatar-paul.jpg`** — Avatar extracted from the reference SVG. Why: the design uses a portrait rather than initials; extracting the embedded image keeps the dashboard faithful without an external asset.
 - **`web/src/features/design/DesignSystemPage.tsx`** — Living inventory of colours, type, buttons, fields, badges, progress, alerts, tables, empty/loading states and a dialog. Why: a component library that is not rendered somewhere will rot; this page is both documentation and a regression surface.
 - **`web/src/features/placeholder/ComingSoonPage.tsx`** — Phase-aware placeholder with planned capabilities. Why: routes exist from day one, so navigation does not shift between phases and the product scope stays visible.
 - **`web/src/features/placeholder/NotFoundPage.tsx`** — Friendly 404 with a route back. Why: unknown URLs should not dead-end.
@@ -276,3 +279,17 @@ Then open:
 - http://localhost:8080/healthz — API + database health
 
 After review, send the Figma access or exports and any corrections to the provider setup. Phase 2 starts only after you confirm Phase 1.
+
+
+---
+
+## 9. Dashboard design pass
+
+After the initial foundation, the dashboard was rebuilt to match the supplied SVG reference exactly rather than the earlier provisional shell.
+
+- Added the `ps-*` palette (`#33A7F5`, `#171918`, `#555653`, `#E4E4E4`, `#FBFDFF`, `#EAF6FF`, `#11B01E`) to `src/index.css`.
+- Extracted the reference avatar from the SVG into `web/public/avatar-paul.jpg`.
+- Replaced the dashboard route with a full-bleed design: white top nav, dark hero, notification carousel, balance block, three stat cards, cash-flow chart, activity table with search/tabs, salary-partition donut and wallet list.
+- Kept the dashboard outside the old `AppShell`, because the reference uses a top navigation rather than a sidebar. Other routes remain phase placeholders until their designs are supplied.
+- Verified desktop layout at 1440 × 1379 against the reference, plus 390/768/1024 widths for overflow. Interactions checked: balance hide/show, activity tabs and search, notification dots, CSV export, notification popover and mobile menu.
+- Working rule from this point: ask for the Figma/SVG for each screen before building it.

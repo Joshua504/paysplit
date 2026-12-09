@@ -1,493 +1,608 @@
-import { useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowRight,
   ArrowUpRight,
-  CalendarDays,
-  Check,
-  CheckCircle2,
+  Bell,
+  ChevronDown,
   ChevronRight,
-  Circle,
-  Copy,
-  Home,
+  Download,
+  Eye,
+  EyeOff,
+  HeartPulse,
   Plane,
   Plus,
-  Shield,
-  SlidersHorizontal,
+  RefreshCw,
+  Search,
+  Wallet,
+  type LucideIcon,
 } from 'lucide-react'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { buttonClasses } from '@/components/ui/buttonStyles'
-import { Badge } from '@/components/ui/Badge'
-import { Card, CardContent, CardHeader } from '@/components/ui/Card'
-import { Progress } from '@/components/ui/Progress'
-import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/Table'
-import { formatNaira } from '@/lib/money'
+import { cn } from '@/lib/cn'
+import { CashFlowChart } from './CashFlowChart'
+import { TopNav } from './TopNav'
 
-const salary = 185_000_000
-const balance = 125_000_000
-const allocated = 61_000_000
-const remaining = 124_000_000
+type Activity = {
+  destination: string
+  category: string
+  date: string
+  status: string
+  amount: string
+}
 
-const wallets = [
+const notifications = [
+  'Split ₦47,500 to Emergency wallet account Lorem Ipsum is simply dummy.',
+  'Salary of ₦850,000 was received in your salary account.',
+  'Rent 2027 rule is ready for the next salary run.',
+]
+
+const activity: Activity[] = [
   {
-    name: 'Emergency fund',
-    category: 'Emergency',
-    icon: Shield,
-    balance: 32_000_000,
-    target: 50_000_000,
+    destination: 'Dec Trip Fund Wallet',
+    category: 'Savings',
+    date: 'Nov 21, 2025',
+    status: 'Success',
+    amount: '-₦850,000',
   },
   {
-    name: 'Rent 2027',
-    category: 'Rent',
-    icon: Home,
-    balance: 45_000_000,
-    target: 90_000_000,
+    destination: 'Dec Trip Fund Wallet',
+    category: 'Savings',
+    date: 'Nov 29, 2025',
+    status: 'Success',
+    amount: '+₦150,000',
   },
+]
+
+const walletRows: {
+  name: string
+  category: string
+  amount: string
+  icon: LucideIcon
+  row: string
+  iconBg: string
+}[] = [
   {
-    name: 'Lisbon trip',
-    category: 'Travel',
+    name: 'Dec Trip Fund',
+    category: 'Vacation',
+    amount: '₦220,000',
     icon: Plane,
-    balance: 7_500_000,
-    target: null,
-  },
-]
-
-const nextSplit = [
-  { name: 'Rent 2027', detail: '30% of salary', amount: 55_500_000, icon: Home },
-  { name: 'Emergency fund', detail: '10% of salary', amount: 18_500_000, icon: Shield },
-  { name: 'Mum', detail: 'Fixed · Family', amount: 15_000_000, icon: ArrowUpRight },
-  { name: 'Transport wallet', detail: 'Fixed · Bills', amount: 10_000_000, icon: SlidersHorizontal },
-]
-
-const activity = [
-  {
-    date: '28 Nov',
-    detail: 'Salary received',
-    meta: 'Monnify · Salary account',
-    type: 'Inflow',
-    amount: salary,
-    tone: 'success' as const,
-    status: 'Successful',
+    row: 'bg-[#EEF5F0]',
+    iconBg: 'bg-[#11B01E]',
   },
   {
-    date: '28 Nov',
-    detail: 'Transfer to Adebayo Okafor',
-    meta: 'GTBank · Family',
-    type: 'Transfer',
-    amount: -15_000_000,
-    tone: 'warning' as const,
-    status: 'Pending',
+    name: 'Emergency Buffer',
+    category: 'Emergency',
+    amount: '₦220,000',
+    icon: HeartPulse,
+    row: 'bg-[#FFEDE8]',
+    iconBg: 'bg-[#FC4F24]',
   },
   {
-    date: '28 Nov',
-    detail: 'Emergency fund',
-    meta: 'Wallet allocation',
-    type: 'Allocation',
-    amount: 18_500_000,
-    tone: 'brand' as const,
-    status: 'Successful',
-  },
-  {
-    date: '28 Nov',
-    detail: 'Rent 2027',
-    meta: 'Wallet allocation',
-    type: 'Allocation',
-    amount: 55_500_000,
-    tone: 'brand' as const,
-    status: 'Successful',
-  },
-]
-
-const setupItems = [
-  {
-    title: 'Verify your identity',
-    detail: 'BVN and liveness approved',
-    done: true,
-    href: '/settings',
-  },
-  {
-    title: 'Set your salary day',
-    detail: 'Expected on the 25th',
-    done: true,
-    href: '/settings',
-  },
-  {
-    title: 'Add a savings wallet',
-    detail: 'Give every goal its own account',
-    done: false,
-    href: '/wallets',
-  },
-  {
-    title: 'Create your first rule',
-    detail: 'Choose where each salary goes',
-    done: false,
-    href: '/rules',
+    name: 'Wealth Pocket',
+    category: 'Investment',
+    amount: '₦220,000',
+    icon: Wallet,
+    row: 'bg-[#F0E5FF]',
+    iconBg: 'bg-[#8A38F5]',
   },
 ]
 
 export function DashboardPage() {
-  const [copied, setCopied] = useState(false)
+  const [balanceVisible, setBalanceVisible] = useState(true)
+  const [notificationIndex, setNotificationIndex] = useState(0)
+  const [activeTab, setActiveTab] = useState<'All Transactions' | 'Wallets' | 'Beneficiaries'>(
+    'All Transactions',
+  )
+  const [search, setSearch] = useState('')
 
-  const copyAccount = async () => {
-    try {
-      await navigator.clipboard.writeText('2100000118')
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
-    } catch {
-      setCopied(false)
-    }
+  const rows = useMemo(() => {
+    if (activeTab === 'Beneficiaries') return []
+    const base = activeTab === 'Wallets' ? activity.filter((row) => row.destination.includes('Wallet')) : activity
+    const term = search.trim().toLowerCase()
+    if (!term) return base
+    return base.filter(
+      (row) =>
+        row.destination.toLowerCase().includes(term) ||
+        row.category.toLowerCase().includes(term) ||
+        row.date.toLowerCase().includes(term),
+    )
+  }, [activeTab, search])
+
+  const exportActivity = () => {
+    const rowsForCsv = [
+      ['Destination', 'Category', 'Date', 'Status', 'Amount'],
+      ...activity.map((row) => [row.destination, row.category, row.date, row.status, row.amount]),
+    ]
+    const csv = rowsForCsv.map((row) => row.map((cell) => `"${cell}"`).join(',')).join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'paysplit-activity-sample.csv'
+    anchor.click()
+    URL.revokeObjectURL(url)
   }
 
   return (
-    <>
-      <PageHeader
-        eyebrow="Wednesday, 9 December"
-        title="Good morning, Ada."
-        description="Your salary lands in your dedicated account, then PaySplit moves it where you planned."
-        actions={
-          <>
-            <Badge tone="outline" className="mr-1 hidden sm:inline-flex">
-              Preview data
-            </Badge>
-            <Link to="/splits" className={buttonClasses({ variant: 'secondary', size: 'md' })}>
-              <ArrowRight className="size-4" aria-hidden="true" />
-              Run a split
-            </Link>
-            <Link to="/rules" className={buttonClasses({ variant: 'primary', size: 'md' })}>
-              <Plus className="size-4" aria-hidden="true" />
-              New rule
-            </Link>
-          </>
-        }
-      />
+    <div className="min-h-dvh bg-ps-bg font-sans text-ps-ink">
+      <TopNav />
 
-      <div className="mt-7 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <section aria-label="Salary account" className="lg:col-span-7">
-          <div className="salary-card-bg relative overflow-hidden rounded-3xl bg-brand p-6 text-white shadow-[0_24px_48px_-32px_rgb(10_68_52/0.9)] sm:p-7">
-            <div className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full border border-white/10" />
-            <div className="pointer-events-none absolute -bottom-24 right-8 size-48 rounded-full border border-white/10" />
+      <section className="relative h-[300px] overflow-hidden bg-[#0A1018]">
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              'radial-gradient(60% 120% at 54% 35%, rgba(51,167,245,0.13) 0%, rgba(10,16,24,0) 60%), radial-gradient(50% 120% at 92% 78%, rgba(51,167,245,0.08) 0%, rgba(10,16,24,0) 55%)',
+          }}
+        />
 
-            <div className="relative flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <span className="text-2xs font-bold uppercase tracking-[0.15em] text-white/60">
-                  Salary account
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-0.5 text-2xs font-semibold text-white">
-                  <span className="size-1.5 rounded-full bg-[#7ee2b8]" />
-                  Active
-                </span>
-              </div>
-              <Badge tone="outline" className="border-white/25 text-white/80">
-                Wema Bank
-              </Badge>
-            </div>
-
-            <p className="relative mt-7 text-xs font-medium text-white/60">Available balance</p>
-            <p className="relative mt-1 font-display text-[2.9rem] leading-none tracking-[-0.01em] sm:text-[3.6rem]">
-              {formatNaira(balance)}
-            </p>
-
-            <div className="relative mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <button
-                type="button"
-                onClick={copyAccount}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-semibold text-white/85 transition-colors hover:bg-white/15 hover:text-white"
-              >
-                <span className="tabular tracking-[0.06em]">210****118</span>
-                {copied ? (
-                  <Check className="size-3.5" aria-hidden="true" />
-                ) : (
-                  <Copy className="size-3.5" aria-hidden="true" />
-                )}
-                <span className="sr-only">{copied ? 'Account number copied' : 'Copy account number'}</span>
-              </button>
-              <span className="inline-flex items-center gap-1.5 text-xs text-white/65">
-                <CalendarDays className="size-3.5" aria-hidden="true" />
-                Next salary expected 25 Dec
+        <div className="absolute left-1/2 top-[89px] z-10 hidden w-[330px] -translate-x-1/2 lg:block">
+          <div className="absolute left-[14px] top-[14px] h-[190px] w-[330px] rounded-[14px] border border-white/5 bg-[#0D1A26]" />
+          <div className="relative h-[190px] rounded-[14px] border border-[#1B2B39] bg-gradient-to-br from-[#0B141E] to-[#0E1B27] p-5 shadow-[0_28px_50px_-24px_rgba(0,0,0,0.8)]">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-[13px] text-white">
+                <Bell className="size-3.5" aria-hidden="true" />
+                Notification
               </span>
-            </div>
-
-            <div className="relative mt-7 grid grid-cols-2 gap-4 border-t border-white/12 pt-5">
-              <div>
-                <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-white/45">
-                  Salary this month
-                </p>
-                <p className="tabular mt-1 text-sm font-bold">{formatNaira(salary)}</p>
-              </div>
-              <div>
-                <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-white/45">
-                  Already allocated
-                </p>
-                <p className="tabular mt-1 text-sm font-bold">{formatNaira(allocated)}</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section aria-label="Monthly summary" className="lg:col-span-5">
-          <Card className="h-full">
-            <CardHeader
-              title="This month"
-              description="November salary cycle"
-              action={<Badge tone="brand">33% allocated</Badge>}
-            />
-            <CardContent className="space-y-4">
-              <div className="rounded-2xl bg-brand-tint/70 p-4">
-                <p className="text-2xs font-bold uppercase tracking-[0.12em] text-muted">
-                  Remaining in salary account
-                </p>
-                <p className="tabular mt-1 font-display text-[2rem] leading-none text-ink">
-                  {formatNaira(remaining)}
-                </p>
-                <Progress
-                  value={(allocated / salary) * 100}
-                  label="Allocated to wallets and people"
-                  className="mt-4"
-                />
-              </div>
-
-              <dl className="space-y-3">
-                <SummaryRow label="Salary received" value={formatNaira(salary)} />
-                <SummaryRow label="Moved to wallets" value={formatNaira(46_000_000)} />
-                <SummaryRow label="Sent to beneficiaries" value={formatNaira(15_000_000)} />
-                <SummaryRow label="Service fees" value="₦0.00" muted />
-              </dl>
-            </CardContent>
-            <div className="border-t border-line px-5 py-3.5">
               <Link
                 to="/transactions"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:text-brand-strong"
+                className="flex items-center gap-1 text-[12px] font-medium text-ps-blue hover:text-white"
               >
-                See every transaction
-                <ArrowRight className="size-3.5" aria-hidden="true" />
+                View
+                <ChevronRight className="size-3.5" aria-hidden="true" />
               </Link>
             </div>
-          </Card>
-        </section>
-
-        <section aria-label="Next split" className="lg:col-span-7">
-          <Card>
-            <CardHeader
-              title="Next split"
-              description="What happens when your next salary lands"
-              action={
-                <Link
-                  to="/rules"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:text-brand-strong"
-                >
-                  Edit rules
-                  <ChevronRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              }
-            />
-            <CardContent className="pt-4">
-              <ul className="divide-y divide-line/80">
-                {nextSplit.map((item) => {
-                  const Icon = item.icon
-                  return (
-                    <li key={item.name} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
-                        <Icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[0.8125rem] font-bold text-ink">{item.name}</p>
-                        <p className="truncate text-2xs text-muted">{item.detail}</p>
-                      </div>
-                      <p className="tabular text-[0.8125rem] font-bold text-ink">
-                        {formatNaira(item.amount)}
-                      </p>
-                    </li>
-                  )
-                })}
-              </ul>
-            </CardContent>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-brand-tint/40 px-5 py-3.5">
-              <span className="text-xs text-muted">
-                Requested <span className="tabular font-semibold text-ink">{formatNaira(99_000_000)}</span> ·
-                remainder{' '}
-                <span className="tabular font-semibold text-brand">{formatNaira(salary - 99_000_000)}</span>
-              </span>
-              <span className="text-2xs text-muted">Priority 1 runs first</span>
+            <p className="mt-10 max-w-[255px] text-[16px] leading-[1.5] text-white/90">
+              {notifications[notificationIndex]}
+            </p>
+            <div className="absolute inset-x-0 bottom-[17px] flex justify-center gap-1.5">
+              {notifications.map((notification, index) => (
+                <button
+                  key={notification}
+                  type="button"
+                  onClick={() => setNotificationIndex(index)}
+                  aria-label={`Show notification ${index + 1}`}
+                  aria-current={index === notificationIndex}
+                  className={cn(
+                    'h-[3px] rounded-full transition-all',
+                    index === notificationIndex ? 'w-4 bg-ps-blue' : 'w-4 bg-white/20',
+                  )}
+                />
+              ))}
             </div>
-          </Card>
-        </section>
+          </div>
+        </div>
 
-        <section aria-label="Setup checklist" className="lg:col-span-5">
-          <Card className="h-full">
-            <CardHeader
-              title="Finish setting up"
-              description="Two steps left to finish your profile"
-              action={<Badge tone="accent">2 of 4</Badge>}
-            />
-            <CardContent className="pt-4">
-              <Progress value={50} label="Setup progress" className="mb-4" />
-              <ul className="space-y-1">
-                {setupItems.map((item) => (
-                  <li key={item.title}>
-                    <Link
-                      to={item.href}
-                      className="group flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-brand-tint/60"
-                    >
-                      {item.done ? (
-                        <CheckCircle2 className="size-[1.15rem] shrink-0 text-success" aria-hidden="true" />
-                      ) : (
-                        <Circle className="size-[1.15rem] shrink-0 text-line-strong" aria-hidden="true" />
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span
-                          className={
-                            item.done
-                              ? 'block text-[0.8125rem] font-semibold text-muted line-through decoration-line-strong'
-                              : 'block text-[0.8125rem] font-bold text-ink'
-                          }
-                        >
-                          {item.title}
-                        </span>
-                        <span className="block text-2xs text-muted">{item.detail}</span>
-                      </span>
-                      {!item.done && (
-                        <ChevronRight
-                          className="size-4 text-muted transition-transform group-hover:translate-x-0.5"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        </section>
+        <div className="pointer-events-none relative mx-auto flex h-full max-w-[1440px] flex-col justify-end px-5 pb-8 lg:px-9 lg:pb-9">
+          <h1 className="text-[30px] font-bold leading-[1.1] tracking-[-0.02em] text-white sm:text-[38px]">
+            Good Afternoon, Paul!
+          </h1>
+          <p className="mt-3 text-[14px] text-white/70 sm:text-[15px]">Saturday, December 25th, 2025</p>
 
-        <section aria-label="Wallets" className="lg:col-span-12">
-          <div className="mb-3 flex items-center justify-between gap-4">
-            <h2 className="text-sm font-bold text-ink">Your wallets</h2>
+          <div className="pointer-events-auto mt-5 flex gap-2 sm:gap-3 lg:hidden">
+            <button
+              type="button"
+              onClick={exportActivity}
+              className="flex h-10 items-center gap-2 rounded-[10px] border border-white/15 bg-white/5 px-4 text-[13px] font-medium text-white"
+            >
+              Export
+              <Download className="size-3.5" aria-hidden="true" />
+            </button>
             <Link
               to="/wallets"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:text-brand-strong"
+              className="flex h-10 items-center gap-1.5 rounded-[10px] bg-ps-blue px-4 text-[13px] font-semibold text-white"
             >
-              Manage wallets
-              <ArrowRight className="size-3.5" aria-hidden="true" />
+              <Plus className="size-4" aria-hidden="true" />
+              Create Wallet
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {wallets.map((wallet) => {
-              const Icon = wallet.icon
-              const pct = wallet.target ? (wallet.balance / wallet.target) * 100 : null
-              return (
-                <Link
-                  key={wallet.name}
-                  to="/wallets"
-                  className="group rounded-2xl border border-line bg-surface p-5 shadow-card transition-colors hover:border-brand/30 hover:bg-brand-tint/30"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
-                      <Icon className="size-[1.15rem]" aria-hidden="true" />
-                    </span>
-                    <Badge tone="neutral">{wallet.category}</Badge>
-                  </div>
-                  <p className="mt-4 text-[0.8125rem] font-bold text-ink">{wallet.name}</p>
-                  <p className="tabular mt-1 font-display text-[1.6rem] leading-none text-ink">
-                    {formatNaira(wallet.balance)}
-                  </p>
-                  <div className="mt-4">
-                    {pct !== null && wallet.target ? (
-                      <Progress
-                        value={pct}
-                        label={`Target ${formatNaira(wallet.target, { compact: true })}`}
-                      />
-                    ) : (
-                      <p className="text-2xs text-muted">No target · save at your pace</p>
-                    )}
-                  </div>
-                </Link>
-              )
-            })}
-          </div>
-        </section>
+        </div>
 
-        <section aria-label="Recent activity" className="lg:col-span-12">
-          <Card>
-            <CardHeader
-              title="Recent activity"
-              description="Salary, allocations and transfers"
-              action={
-                <Link
-                  to="/transactions"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:text-brand-strong"
-                >
-                  View all
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              }
-            />
-            <div className="mt-3">
-              <Table>
-                <THead>
-                  <TR className="hover:bg-transparent">
-                    <TH>Date</TH>
-                    <TH>Detail</TH>
-                    <TH className="hidden sm:table-cell">Type</TH>
-                    <TH className="text-right">Amount</TH>
-                    <TH className="text-right">Status</TH>
-                  </TR>
-                </THead>
-                <TBody>
-                  {activity.map((row) => (
-                    <TR key={row.detail}>
-                      <TD className="whitespace-nowrap text-xs text-muted">{row.date}</TD>
-                      <TD>
-                        <p className="font-semibold text-ink">{row.detail}</p>
-                        <p className="text-2xs text-muted">{row.meta}</p>
-                      </TD>
-                      <TD className="hidden sm:table-cell">
-                        <Badge tone={row.type === 'Inflow' ? 'success' : row.type === 'Transfer' ? 'warning' : 'brand'}>
-                          {row.type}
-                        </Badge>
-                      </TD>
-                      <TD
-                        className={
-                          row.amount > 0
-                            ? 'tabular whitespace-nowrap text-right font-bold text-success'
-                            : 'tabular whitespace-nowrap text-right font-bold text-ink'
-                        }
-                      >
-                        {row.amount > 0 ? '+' : '−'}
-                        {formatNaira(Math.abs(row.amount))}
-                      </TD>
-                      <TD className="text-right">
-                        <Badge tone={row.status === 'Successful' ? 'success' : 'warning'} dot>
-                          {row.status}
-                        </Badge>
-                      </TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
+        <div className="absolute bottom-[84px] right-9 hidden items-center gap-3 lg:flex">
+          <button
+            type="button"
+            onClick={exportActivity}
+            className="flex h-[44px] items-center gap-2 rounded-[10px] border border-white/15 bg-white/5 px-5 text-[14px] font-medium text-white transition-colors hover:bg-white/10"
+          >
+            Export
+            <Download className="size-4" aria-hidden="true" />
+          </button>
+          <Link
+            to="/wallets"
+            className="flex h-[44px] items-center gap-2 rounded-[10px] bg-ps-blue px-5 text-[14px] font-semibold text-white transition-colors hover:bg-ps-blue-strong"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Create Wallet
+          </Link>
+        </div>
+      </section>
+
+      <section className="mx-auto grid max-w-[1440px] grid-cols-1 gap-4 px-5 pt-6 sm:grid-cols-2 lg:grid-cols-[440px_repeat(3,minmax(0,1fr))] lg:gap-5">
+        <div className="flex flex-col justify-center px-4 py-2 sm:col-span-2 lg:col-span-1 lg:py-0">
+          <p className="text-[15px] text-ps-ink sm:text-[16px]">Salary Account Balance</p>
+          <div className="mt-2 flex items-center gap-3">
+            <p className="text-[34px] font-extrabold leading-none tracking-[-0.02em] sm:text-[42px]">
+              {balanceVisible ? '₦850,000' : '₦••••••'}
+            </p>
+            <button
+              type="button"
+              onClick={() => setBalanceVisible((visible) => !visible)}
+              aria-label={balanceVisible ? 'Hide balance' : 'Show balance'}
+              className="text-ps-ink/70 transition-colors hover:text-ps-ink"
+            >
+              {balanceVisible ? (
+                <Eye className="size-5" aria-hidden="true" />
+              ) : (
+                <EyeOff className="size-5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          <p className="mt-2 text-[13px]">
+            <span className="text-ps-gray">****2345 Paul Clarke</span>{' '}
+            <Link to="/settings" className="ml-2 font-medium text-ps-blue hover:underline">
+              View Account Details
+            </Link>
+          </p>
+        </div>
+
+        <StatCard
+          to="/splits"
+          title="Split Allocation"
+          value="₦612,500"
+          left="6 Split running"
+          right={
+            <span className="flex items-center gap-1 font-medium text-ps-green">
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+              72% of Salary
+            </span>
+          }
+        />
+        <StatCard
+          to="/wallets"
+          title="Total in Wallets"
+          value="₦1,610,000"
+          left="Active wallets"
+          right="4 Target wallets"
+        />
+        <StatCard
+          to="/splits"
+          title="Expected Next Split Run"
+          value="Nov 25, 2026"
+          left="Fund Status:"
+          right={
+            <span className="rounded-[4px] bg-[#FFEDE8] px-2 py-0.5 text-[11px] font-medium text-ps-red">
+              Unavailable
+            </span>
+          }
+        />
+      </section>
+
+      <main className="mx-auto mt-8 w-full max-w-[1440px] px-5 lg:mt-[75px]">
+        <div className="rounded-[28px] border border-ps-line bg-white p-4 sm:p-5 lg:rounded-[32px]">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_412px]">
+            <div className="flex min-w-0 flex-col gap-5">
+              <section className="flex flex-1 flex-col px-1 pt-[18px] sm:px-5">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                  <div>
+                    <h2 className="text-[16px] font-semibold text-ps-ink sm:text-[18px]">
+                      Salary Allocation &amp; Split Cash Flow
+                    </h2>
+                    <div className="mt-3 flex flex-wrap items-baseline gap-2.5">
+                      <p className="text-[28px] font-extrabold leading-none tracking-[-0.02em] sm:text-[32px]">
+                        ₦850,000
+                      </p>
+                      <span className="text-[13px] font-medium text-ps-green">+18%</span>
+                      <span className="text-[13px] text-ps-gray">from last month</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 sm:gap-12">
+                    <div className="flex items-center gap-3 text-[13px] text-ps-ink">
+                      <span className="flex items-center gap-1.5">
+                        <span className="size-2 rounded-full bg-ps-blue" />
+                        Wallets
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="size-2 rounded-full bg-ps-ink" />
+                        Beneficiaries
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="flex h-10 min-w-[156px] items-center justify-between gap-2 rounded-[10px] border border-ps-line bg-white px-3.5 text-[13px] text-ps-ink"
+                      aria-label="Date range: December 01 to December 09"
+                    >
+                      Dec 01 - Dec 09
+                      <ChevronDown className="size-4 text-ps-gray" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <CashFlowChart />
+              </section>
+
+              <ActivityCard
+                rows={rows}
+                activeTab={activeTab}
+                onTabChange={setActiveTab}
+                search={search}
+                onSearchChange={setSearch}
+              />
             </div>
-            <div className="border-t border-line px-5 py-3 text-2xs text-muted">
-              Sample activity from the previous salary cycle.
+
+            <div className="flex flex-col gap-5">
+              <PartitionCard />
+              <WalletsCard />
             </div>
-          </Card>
-        </section>
-      </div>
-    </>
+          </div>
+        </div>
+      </main>
+
+      <div className="h-10" />
+    </div>
   )
 }
 
-function SummaryRow({
-  label,
+function StatCard({
+  title,
   value,
-  muted,
+  left,
+  right,
+  to,
 }: {
-  label: string
+  title: string
   value: string
-  muted?: boolean
+  left: string
+  right: ReactNode
+  to: string
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 text-[0.8125rem]">
-      <dt className="text-muted">{label}</dt>
-      <dd className={muted ? 'tabular font-semibold text-muted' : 'tabular font-bold text-ink'}>{value}</dd>
-    </div>
+    <Link
+      to={to}
+      className="group flex h-[147px] flex-col justify-between rounded-[12px] bg-gradient-to-b from-ps-mint to-white px-5 py-4 transition-shadow hover:shadow-[0_18px_34px_-28px_rgba(51,167,245,0.55)]"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[15px] text-ps-ink sm:text-[16px]">{title}</span>
+        <ChevronRight
+          className="size-4 text-ps-gray transition-transform group-hover:translate-x-0.5"
+          aria-hidden="true"
+        />
+      </div>
+      <p className="text-[26px] font-extrabold leading-none tracking-[-0.02em] sm:text-[30px]">{value}</p>
+      <div className="flex items-end justify-between gap-2 text-[12px] text-ps-gray sm:text-[13px]">
+        <span>{left}</span>
+        <span className="text-right">{right}</span>
+      </div>
+    </Link>
+  )
+}
+
+function ActivityCard({
+  rows,
+  activeTab,
+  onTabChange,
+  search,
+  onSearchChange,
+}: {
+  rows: Activity[]
+  activeTab: 'All Transactions' | 'Wallets' | 'Beneficiaries'
+  onTabChange: (tab: 'All Transactions' | 'Wallets' | 'Beneficiaries') => void
+  search: string
+  onSearchChange: (value: string) => void
+}) {
+  const tabs = ['All Transactions', 'Wallets', 'Beneficiaries'] as const
+
+  return (
+    <section className="flex h-[273px] flex-col overflow-hidden rounded-[20px] border border-ps-line bg-[#F9F9F9]">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-5">
+        <h2 className="text-[16px] font-semibold text-ps-ink sm:text-[18px]">Recent Activity &amp; Splits</h2>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="flex h-9 w-[150px] items-center gap-2 rounded-[8px] border border-ps-line bg-white px-3">
+            <Search className="size-3.5 shrink-0 text-ps-gray" aria-hidden="true" />
+            <input
+              value={search}
+              onChange={(event) => onSearchChange(event.target.value)}
+              placeholder="Search"
+              aria-label="Search activity"
+              className="min-w-0 flex-1 bg-transparent text-[12px] text-ps-ink outline-none placeholder:text-ps-gray"
+            />
+          </label>
+          <div className="flex h-9 items-center rounded-[8px] border border-ps-line bg-white p-0.5">
+            {tabs.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => onTabChange(tab)}
+                className={cn(
+                  'h-8 rounded-[6px] px-3 text-[11px] transition-colors sm:px-3.5 sm:text-[12px]',
+                  activeTab === tab ? 'bg-ps-ink text-white' : 'text-ps-gray hover:text-ps-ink',
+                )}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-x-auto">
+        <div className="min-w-[760px]">
+          <div className="grid grid-cols-[32px_minmax(0,1.35fr)_150px_140px_100px_130px_20px] items-center gap-3 border-y border-ps-line px-4 py-3 text-[11px] text-ps-gray sm:px-5">
+            <span aria-hidden="true" />
+            <span>Destination / Rule</span>
+            <span>Category</span>
+            <span>Date</span>
+            <span>Status</span>
+            <span>Amount</span>
+            <span aria-hidden="true" />
+          </div>
+
+          {rows.map((row) => (
+            <Link
+              key={`${row.destination}-${row.date}`}
+              to="/transactions"
+              className="grid grid-cols-[32px_minmax(0,1.35fr)_150px_140px_100px_130px_20px] items-center gap-3 border-b border-ps-line bg-white px-4 py-3 text-[12px] transition-colors last:border-b-0 hover:bg-[#FBFDFF] sm:px-5 sm:text-[13px]"
+            >
+              <input
+                type="checkbox"
+                aria-label={`Select ${row.destination} on ${row.date}`}
+                className="size-3.5 rounded-[3px] border-ps-line accent-ps-blue"
+                onClick={(event) => event.stopPropagation()}
+              />
+              <span className="flex min-w-0 items-center gap-2">
+                <RefreshCw className="size-3.5 shrink-0 text-ps-blue" aria-hidden="true" />
+                <span className="truncate text-ps-ink">{row.destination}</span>
+              </span>
+              <span>
+                <span className="rounded-[6px] bg-[#F4F4F3] px-2 py-0.5 text-[11px] text-ps-ink">
+                  {row.category}
+                </span>
+              </span>
+              <span className="whitespace-nowrap text-ps-ink">{row.date}</span>
+              <span>
+                <span className="rounded-full bg-[#EAFFED] px-2 py-0.5 text-[10px] font-medium text-[#589E67]">
+                  {row.status}
+                </span>
+              </span>
+              <span className="font-medium text-ps-blue">{row.amount}</span>
+              <ChevronRight className="size-4 text-ps-gray" aria-hidden="true" />
+            </Link>
+          ))}
+
+          {rows.length === 0 && (
+            <div className="border-b border-ps-line bg-white px-5 py-8 text-center text-[13px] text-ps-gray">
+              No {activeTab === 'Beneficiaries' ? 'beneficiary' : 'matching'} activity yet.
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-auto flex items-center justify-between gap-3 px-4 py-3 text-[12px] text-ps-gray sm:px-5 sm:text-[13px]">
+        <span>Showing 5 of 7 activity entries</span>
+        <Link
+          to="/transactions"
+          className="flex items-center gap-1 font-medium text-ps-blue hover:underline"
+        >
+          View Full Ledger
+          <ChevronRight className="size-3.5" aria-hidden="true" />
+        </Link>
+      </div>
+    </section>
+  )
+}
+
+function PartitionCard() {
+  return (
+    <section className="flex min-h-[430px] flex-col rounded-[24px] border border-ps-line bg-gradient-to-b from-[#FAFAF9] to-white p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[16px] font-semibold text-ps-ink sm:text-[18px]">Salary Partition</h2>
+        <Link
+          to="/rules"
+          className="flex items-center gap-1 text-[13px] font-medium text-ps-blue hover:underline"
+        >
+          See rules
+          <ChevronRight className="size-3.5" aria-hidden="true" />
+        </Link>
+      </div>
+
+      <div className="mt-2 flex h-[300px] items-center justify-center rounded-[20px] border border-ps-line bg-white">
+        <div className="relative grid size-[200px] place-items-center">
+          <svg viewBox="0 0 200 200" className="absolute inset-0 size-full -rotate-90">
+            <circle cx="100" cy="100" r="86" fill="none" stroke="#E4E4E4" strokeWidth="14" />
+            <circle
+              cx="100"
+              cy="100"
+              r="86"
+              fill="none"
+              stroke="#33A7F5"
+              strokeWidth="14"
+              pathLength={100}
+              strokeDasharray="65 35"
+              strokeDashoffset={-30.83}
+            />
+            <circle
+              cx="100"
+              cy="100"
+              r="86"
+              fill="none"
+              stroke="#171918"
+              strokeWidth="14"
+              pathLength={100}
+              strokeDasharray="17 83"
+              strokeDashoffset={-95.83}
+            />
+            <circle
+              cx="100"
+              cy="100"
+              r="70"
+              fill="none"
+              stroke="#D6D6D6"
+              strokeWidth="1"
+              strokeDasharray="3 4"
+            />
+          </svg>
+          <div className="text-center">
+            <p className="text-[12px] font-semibold text-ps-ink">Salary Remaining</p>
+            <p className="mt-1 text-[24px] font-extrabold leading-none tracking-[-0.02em]">₦237,500</p>
+            <p className="mt-2 text-[11px] font-medium text-ps-green">28% Left</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 divide-x divide-ps-line">
+        <Link to="/wallets" className="group flex min-w-0 items-center gap-3 pr-3">
+          <span className="h-10 w-[4px] shrink-0 rounded-full bg-ps-blue" />
+          <span className="min-w-0">
+            <span className="block text-[19px] font-bold leading-tight tracking-[-0.02em]">₦477,500</span>
+            <span className="block text-[11px] text-ps-gray">Wallets</span>
+          </span>
+          <ChevronRight className="ml-auto size-4 shrink-0 text-ps-gray" aria-hidden="true" />
+        </Link>
+        <Link to="/beneficiaries" className="group flex min-w-0 items-center gap-3 pl-3">
+          <span className="h-10 w-[4px] shrink-0 rounded-full bg-ps-ink" />
+          <span className="min-w-0">
+            <span className="block text-[19px] font-bold leading-tight tracking-[-0.02em]">₦135,000</span>
+            <span className="block text-[11px] text-ps-gray">Beneficiaries</span>
+          </span>
+          <ChevronRight className="ml-auto size-4 shrink-0 text-ps-gray" aria-hidden="true" />
+        </Link>
+      </div>
+    </section>
+  )
+}
+
+function WalletsCard() {
+  return (
+    <section className="rounded-[24px] border border-ps-line bg-white p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[16px] font-semibold text-ps-ink sm:text-[18px]">Wallets</h2>
+        <Link to="/wallets" aria-label="View all wallets" className="text-ps-gray hover:text-ps-ink">
+          <ChevronRight className="size-5" aria-hidden="true" />
+        </Link>
+      </div>
+
+      <div className="mt-4 space-y-2.5">
+        {walletRows.map((wallet) => {
+          const Icon = wallet.icon
+          return (
+            <Link
+              key={wallet.name}
+              to="/wallets"
+              className={cn(
+                'flex items-center gap-3 rounded-[12px] px-3 py-2.5 transition-opacity hover:opacity-85',
+                wallet.row,
+              )}
+            >
+              <span className={cn('grid size-9 shrink-0 place-items-center rounded-[8px] text-white', wallet.iconBg)}>
+                <Icon className="size-[18px]" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-semibold text-ps-ink">{wallet.name}</span>
+                <span className="block text-[11px] text-ps-gray">{wallet.category}</span>
+              </span>
+              <span className="shrink-0 text-[15px] font-semibold tracking-[-0.01em]">{wallet.amount}</span>
+            </Link>
+          )
+        })}
+      </div>
+    </section>
   )
 }

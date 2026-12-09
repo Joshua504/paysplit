@@ -34,6 +34,17 @@
   --color-info: #175cd3;
   --color-info-soft: #eaf1fd;
 
+  /* Dashboard reference palette */
+  --color-ps-blue: #33a7f5;
+  --color-ps-blue-strong: #1e9ae8;
+  --color-ps-ink: #171918;
+  --color-ps-gray: #555653;
+  --color-ps-line: #e4e4e4;
+  --color-ps-bg: #fbfdff;
+  --color-ps-mint: #eaf6ff;
+  --color-ps-green: #11b01e;
+  --color-ps-red: #e65d48;
+
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;

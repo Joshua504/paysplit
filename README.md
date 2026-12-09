@@ -183,7 +183,9 @@ All secrets live in `.env` server-side and are never included in the web build.
 
 ## Design system
 
-The web app ships design tokens (warm paper, deep pine, marigold accent), Manrope/Instrument Serif typography, an app shell with desktop sidebar and mobile drawer, and base components: buttons, fields, cards, badges, progress, alerts, tables, empty/loading states and a native-dialog modal. Visit `/design` in the app for the living inventory.
+The dashboard follows the supplied Paysplit Figma reference: white top navigation, a dark hero with a notification carousel, balance and stat cards, the cash-flow chart, activity table, salary-partition donut and wallet list. It uses the `ps-*` colour tokens in `src/index.css` and the embedded reference avatar.
+
+The original warm-paper token set, app shell and base component inventory are still available at `/design` while the remaining screens wait for their designs. New screens are built from the supplied Figma/SVG reference rather than invented.
 
 Accessibility baseline: skip link, semantic landmarks, visible focus, labelled fields with described errors, status text alongside colour, keyboard-operable dialog and drawer, and reduced-motion support.
 
