@@ -21,6 +21,7 @@ import (
 	"paysplit/api/internal/mailgun"
 	"paysplit/api/internal/money"
 	"paysplit/api/internal/monnify"
+	"paysplit/api/internal/sendpulse"
 	"paysplit/api/migrations"
 )
 
@@ -113,9 +114,12 @@ func main() {
 	}
 
 	checkDojah(ctx, c, cfg, *dojahBVN, *dojahNIN, *dojahLiveness)
-	if cfg.MailgunConfigured() {
+	switch {
+	case cfg.SendPulseConfigured():
+		checkSendPulse(ctx, c, cfg, *sendTestEmail)
+	case cfg.MailgunConfigured():
 		checkMailgun(ctx, c, cfg, *sendTestEmail)
-	} else {
+	default:
 		checkBrevo(ctx, c, cfg, *sendTestEmail)
 	}
 	checkWebhookSignature(c)
@@ -349,6 +353,42 @@ func loadImage(path string) (string, error) {
 		value = value[i+len("base64,"):]
 	}
 	return value, nil
+}
+
+func checkSendPulse(ctx context.Context, c *checker, cfg *config.Config, sendTo string) {
+	client := sendpulse.New(cfg.SendPulseBaseURL, cfg.SendPulseClientID, cfg.SendPulseClientSecret, cfg.SendPulseFromEmail, cfg.SendPulseFromName)
+	senders, err := client.Senders(ctx)
+	if err != nil {
+		c.add("sendpulse email", fail, "%v", err)
+		return
+	}
+	found := false
+	for _, sender := range senders {
+		if strings.EqualFold(sender, cfg.SendPulseFromEmail) {
+			found = true
+		}
+	}
+	if !found {
+		c.add("sendpulse sender", fail, "%s is not a verified sender; available: %s", cfg.SendPulseFromEmail, strings.Join(senders, ", "))
+		return
+	}
+	c.add("sendpulse sender", pass, "%s is verified", cfg.SendPulseFromEmail)
+
+	if sendTo == "" {
+		c.add("sendpulse email", pass, "credentials valid; pass -send-test-email to send")
+		return
+	}
+	id, err := client.Send(ctx, sendpulse.Email{
+		ToEmail: sendTo,
+		Subject: "PaySplit email check",
+		HTML:    "<p>This is a PaySplit provider check.</p>",
+		Text:    "This is a PaySplit provider check.",
+	})
+	if err != nil {
+		c.add("sendpulse email", fail, "%v", err)
+		return
+	}
+	c.add("sendpulse email", pass, "sent to %s (id %s)", sendTo, id)
 }
 
 func checkMailgun(ctx context.Context, c *checker, cfg *config.Config, sendTo string) {

@@ -402,3 +402,18 @@ Brevo accepted API requests but rejected delivery asynchronously because the sen
 - **`.env.example`** — Mailgun setup placeholders.
 
 Mailgun sandbox domains only deliver to authorised recipients. Custom domains require DNS verification.
+
+
+---
+
+## 14. Email provider: SendPulse
+
+SendPulse was added as another transactional provider, preferred over Mailgun and Brevo when configured.
+
+- **`api/internal/sendpulse/client.go`** — OAuth client-credentials token with caching, `/smtp/emails` sender (HTML base64-encoded as SendPulse requires), verified-sender listing and typed errors.
+- **`api/internal/sendpulse/client_test.go`** — token request, bearer auth, base64 HTML, sender listing and error parsing.
+- **`api/internal/mail/`** — provider priority is SendPulse → Mailgun → Brevo.
+- **`api/internal/config/`** — `SENDPULSE_*` settings.
+- **`api/cmd/providercheck/`** — verifies the token and that `SENDPULSE_FROM_EMAIL` is a verified sender, then optionally sends a test.
+
+SendPulse requires the from address to be verified in the SendPulse dashboard before sending.

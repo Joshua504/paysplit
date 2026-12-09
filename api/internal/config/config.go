@@ -34,6 +34,12 @@ type Config struct {
 	DojahSecretKey string
 	DojahPublicKey string
 
+	SendPulseBaseURL      string
+	SendPulseClientID     string
+	SendPulseClientSecret string
+	SendPulseFromEmail    string
+	SendPulseFromName     string
+
 	MailgunBaseURL string
 	MailgunDomain  string
 	MailgunAPIKey  string
@@ -76,6 +82,12 @@ func Load() (*Config, error) {
 		DojahAppID:     env("DOJAH_APP_ID", ""),
 		DojahSecretKey: env("DOJAH_SECRET_KEY", ""),
 		DojahPublicKey: env("DOJAH_PUBLIC_KEY", ""),
+
+		SendPulseBaseURL:      env("SENDPULSE_BASE_URL", "https://api.sendpulse.com"),
+		SendPulseClientID:     env("SENDPULSE_CLIENT_ID", ""),
+		SendPulseClientSecret: env("SENDPULSE_CLIENT_SECRET", ""),
+		SendPulseFromEmail:    env("SENDPULSE_FROM_EMAIL", ""),
+		SendPulseFromName:     env("SENDPULSE_FROM_NAME", "PaySplit"),
 
 		MailgunBaseURL: env("MAILGUN_BASE_URL", "https://api.mailgun.net"),
 		MailgunDomain:  env("MAILGUN_DOMAIN", ""),
@@ -138,9 +150,14 @@ func (c *Config) MailgunConfigured() bool {
 	return c.MailgunBaseURL != "" && c.MailgunDomain != "" && c.MailgunAPIKey != "" && c.MailgunFrom != ""
 }
 
+// SendPulseConfigured reports whether SendPulse can send transactional email.
+func (c *Config) SendPulseConfigured() bool {
+	return c.SendPulseBaseURL != "" && c.SendPulseClientID != "" && c.SendPulseClientSecret != "" && c.SendPulseFromEmail != ""
+}
+
 // EmailConfigured reports whether any transactional email provider is ready.
 func (c *Config) EmailConfigured() bool {
-	return c.MailgunConfigured() || c.BrevoConfigured()
+	return c.SendPulseConfigured() || c.MailgunConfigured() || c.BrevoConfigured()
 }
 
 func defaultDojahBaseURL(envName string) string {

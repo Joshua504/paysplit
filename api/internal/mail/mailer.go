@@ -14,20 +14,25 @@ import (
 	"paysplit/api/internal/brevo"
 	"paysplit/api/internal/config"
 	"paysplit/api/internal/mailgun"
+	"paysplit/api/internal/sendpulse"
 )
 
 type Mailer struct {
-	cfg     *config.Config
-	log     *slog.Logger
-	mailgun *mailgun.Client
-	brevo   *brevo.Client
+	cfg       *config.Config
+	log       *slog.Logger
+	sendpulse *sendpulse.Client
+	mailgun   *mailgun.Client
+	brevo     *brevo.Client
 }
 
 func New(cfg *config.Config, log *slog.Logger) *Mailer {
 	m := &Mailer{cfg: cfg, log: log}
-	if cfg.MailgunConfigured() {
+	switch {
+	case cfg.SendPulseConfigured():
+		m.sendpulse = sendpulse.New(cfg.SendPulseBaseURL, cfg.SendPulseClientID, cfg.SendPulseClientSecret, cfg.SendPulseFromEmail, cfg.SendPulseFromName)
+	case cfg.MailgunConfigured():
 		m.mailgun = mailgun.New(cfg.MailgunBaseURL, cfg.MailgunDomain, cfg.MailgunAPIKey, cfg.MailgunFrom)
-	} else if cfg.BrevoConfigured() {
+	case cfg.BrevoConfigured():
 		m.brevo = brevo.New(cfg.BrevoAPIKey, cfg.BrevoSenderEmail, cfg.BrevoSenderName)
 	}
 	return m
@@ -64,7 +69,7 @@ func (m *Mailer) SendPasswordReset(ctx context.Context, to, firstName, link stri
 }
 
 func (m *Mailer) send(ctx context.Context, to, subject, text, body string) error {
-	if m.mailgun == nil && m.brevo == nil {
+	if m.sendpulse == nil && m.mailgun == nil && m.brevo == nil {
 		if m.cfg.IsProduction() {
 			return errors.New("no email provider is configured")
 		}
@@ -78,7 +83,14 @@ func (m *Mailer) send(ctx context.Context, to, subject, text, body string) error
 	</body></html>`, body)
 
 	var err error
-	if m.mailgun != nil {
+	if m.sendpulse != nil {
+		_, err = m.sendpulse.Send(ctx, sendpulse.Email{
+			ToEmail: to,
+			Subject: subject,
+			HTML:    htmlBody,
+			Text:    strings.TrimSpace(text),
+		})
+	} else if m.mailgun != nil {
 		_, err = m.mailgun.Send(ctx, mailgun.Email{
 			ToEmail: to,
 			Subject: subject,
