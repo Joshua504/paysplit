@@ -293,3 +293,44 @@ After the initial foundation, the dashboard was rebuilt to match the supplied SV
 - Kept the dashboard outside the old `AppShell`, because the reference uses a top navigation rather than a sidebar. Other routes remain phase placeholders until their designs are supplied.
 - Verified desktop layout at 1440 × 1379 against the reference, plus 390/768/1024 widths for overflow. Interactions checked: balance hide/show, activity tabs and search, notification dots, CSV export, notification popover and mobile menu.
 - Working rule from this point: ask for the Figma/SVG for each screen before building it.
+
+---
+
+## 10. Phase 2 — auth, KYC and onboarding
+
+The Figma file is now readable through `FIGMA_TOKEN`. The Phase 2 frames were exported into `docs/figma/phase-2/` and used as the visual reference. The dashboard node in the original link is a small “Revenue bar” rectangle, not a frame.
+
+### Backend files
+
+- **`api/migrations/0003_auth.sql`** — adds OTP attempt counters and a partial index for active tokens. Applied to Neon.
+- **`api/internal/auth/auth.go`** — Argon2id hashing/verification, password policy, random tokens, token hashing, OTP generation, email-bound OTP hashing, keyed BVN/NIN hashing and a dummy hash for equal login timing.
+- **`api/internal/auth/auth_test.go`** — hashing, wrong password, malformed PHC, password policy, token/OTP hashing and identifier hashing.
+- **`api/internal/mail/mailer.go`** — Brevo verification and reset email templates; development logs the code/link so local testing does not need an inbox.
+- **`api/internal/ratelimit/ratelimit.go`** — in-memory fixed-window limiter with reset and opportunistic cleanup.
+- **`api/internal/httpapi/session.go`** — user context, hashed sessions, cookie helpers, `/me` lookup, auth middleware and the approved-KYC gate.
+- **`api/internal/httpapi/helpers.go`** — JSON decoding, 429 responses, email/name/phone validation, unique-violation detection.
+- **`api/internal/httpapi/auth.go`** — register, verify OTP, resend, login, logout, forgot/reset password and profile update.
+- **`api/internal/httpapi/kyc.go`** — status, BVN/NIN identity submission, selfie liveness and status transitions.
+- **`api/internal/httpapi/router.go`** — mounts auth, protected profile and KYC routes; allows `127.0.0.1` in development; health timeout raised for Neon latency.
+- **`api/internal/httpapi/router_test.go`** — adds approved-KYC gate and alternate localhost-origin tests.
+
+### Web files
+
+- **`web/src/features/auth/api.ts`** — typed auth, profile and KYC API calls.
+- **`web/src/features/auth/useSession.ts`** — `/me` query and initial helpers.
+- **`web/src/features/auth/guards.tsx`** — `RequireAuth` and `RequireGuest`.
+- **`web/src/features/auth/ui.tsx`** — auth frame, headings, fields, password field, buttons, errors, back link, step indicator and splash.
+- **`web/src/features/auth/SplashPage.tsx`**, **`LoginPage.tsx`**, **`RegisterPage.tsx`**, **`VerifyEmailPage.tsx`**, **`ForgotPasswordPage.tsx`**, **`ResetPasswordPage.tsx`** — the auth flow.
+- **`web/src/features/onboarding/OnboardingSuccessPage.tsx`**, **`ProfileBasicsPage.tsx`**, **`IdentityPage.tsx`**, **`LivenessPage.tsx`**, **`KYCCompletePage.tsx`**, **`pieces.tsx`** — onboarding and KYC, including the camera/upload fallback.
+- **`web/src/App.tsx`** — public auth routes, protected dashboard and onboarding routes.
+- **`web/src/features/dashboard/TopNav.tsx`** — real user name, account menu, verification link, logout.
+- **`web/src/features/dashboard/DashboardPage.tsx`** — live name/date and an unverified banner; approved users see the original design.
+- **`docs/figma/`** — exported reference SVGs and node map.
+- **`docs/PHASE-2.md`** — checklist evidence and security notes.
+
+### Deliberate deviations
+
+- Password and confirmation fields were added to Create Account because the Figma frame omitted them but login and the PRD require them.
+- Liveness uses a custom camera/upload screen and Dojah’s server-side liveness API rather than the hosted widget, matching the supplied oval “Take Shot” design.
+- The salary-income step is deferred to Phase 3; the KYC-complete button lands on a small setup placeholder.
+- Dashboard greeting and date are live rather than fixed to Paul/25 Dec.

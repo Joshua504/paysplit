@@ -4,7 +4,7 @@ PaySplit gives every verified salaried employee a dedicated salary account, then
 
 Built for the Talent Nation assessment. Nigeria, NGN only. Money is stored as integer kobo in a double-entry ledger.
 
-**Status:** Phase 1 (foundation) is built. Provider credentials are proven where possible; Monnify transfer entitlement and the deployment accounts still block the full Phase 1 exit check. See [Provider status](#provider-status) and [docs/PHASE-1.md](docs/PHASE-1.md).
+**Status:** Phase 2 (auth, email verification, password reset, profile, KYC and onboarding) is built. A new user can register, verify by email OTP, complete BVN/NIN + liveness and reach approved status. Provider and deployment blockers remain listed in [Provider status](#provider-status).
 
 ## Stack
 
@@ -27,20 +27,25 @@ api/
   cmd/migrate           migration CLI (up | status)
   cmd/providercheck     sandbox credential and reachability proof
   internal/auth, kyc    Phase 2
+  internal/auth         Argon2id, sessions, OTP and token hashing
   internal/config       environment loading and validation
   internal/db           pgx pool + embedded migration runner
-  internal/httpapi      router, middleware, errors, webhook receiver
+  internal/httpapi      router, middleware, auth/KYC/profile handlers
   internal/ledger, split Phase 3
   internal/monnify      collections + disbursements adapter
-  internal/dojah        KYC adapter (BVN, NIN, liveness, widget results)
+  internal/dojah        KYC adapter (BVN, NIN, liveness)
   internal/brevo        transactional email adapter
+  internal/mail         verification and reset email
   internal/money        naira <-> kobo without floats
+  internal/ratelimit    fixed-window limits for sensitive routes
   migrations            embedded SQL migrations
 web/
   src/components/ui     base component library
-  src/features          one folder per product area
+  src/features/auth     login, register, OTP, reset, guards
+  src/features/onboarding profile, identity, liveness, success
+  src/features/dashboard Figma-matched dashboard
   src/lib               API client, money helpers
-docs/                   PRD, technical design, phase checklist, Phase 1 report
+docs/                   PRD, technical design, phase reports, Figma exports
 ```
 
 ## Local setup
@@ -118,6 +123,10 @@ Monnify webhook → verify + store once → job credits ledger → split run
 
 The API is stateless apart from Postgres; background work will run in the same process via River. Vercel proxies `/api` to Render so the browser only talks to one origin.
 
+### Auth and onboarding
+
+`POST /api/v1/auth/register`, `/verify-email`, `/resend`, `/login`, `/logout`, `/forgot-password` and `/reset-password`; `GET/PATCH /api/v1/me`; `GET /api/v1/kyc/status`, `POST /api/v1/kyc/identity` and `POST /api/v1/kyc/liveness`. Email verification uses a six-digit OTP hashed with the session secret; reset links use a 32-byte single-use token. Sessions last 30 days and are revocable.
+
 ### Ledger
 
 Debits are positive, credits are negative, and every transaction must sum to zero. A deferred constraint trigger rejects any unbalanced transaction at commit, and entries are append-only.
@@ -161,7 +170,7 @@ Actions needed before the Phase 1 exit check can pass in full:
 3. **Sentry, Render, Vercel.** Create the projects and add `SENTRY_DSN`; deployment is Phase 7.
 4. **Brevo sender.** Verify `no-reply@paysplit.app` (or change `BREVO_SENDER_EMAIL`) before real email sends.
 
-The Dojah liveness widget will be wired in Phase 2 using the public key that is already configured; the API adapter can already verify widget results server-side.
+The liveness step is built as a camera capture that sends a selfie to Dojah’s liveness endpoint and is confirmed server-side. Real email delivery still needs the Brevo sender verified; development logs verification codes for local testing.
 
 ## Configuration
 
@@ -185,23 +194,27 @@ All secrets live in `.env` server-side and are never included in the web build.
 
 The dashboard follows the supplied Paysplit Figma reference: white top navigation, a dark hero with a notification carousel, balance and stat cards, the cash-flow chart, activity table, salary-partition donut and wallet list. It uses the `ps-*` colour tokens in `src/index.css` and the embedded reference avatar.
 
-The original warm-paper token set, app shell and base component inventory are still available at `/design` while the remaining screens wait for their designs. New screens are built from the supplied Figma/SVG reference rather than invented.
+The auth and KYC screens follow the Figma mobile frames: welcome back, create account, check your email, forgot/reset password, account success, profile basics, identity verification, camera liveness and identity approved. The sign-up design omitted password fields, so password + confirmation were added to satisfy the PRD and the password login flow.
+
+The original warm-paper token set and component inventory remain at `/design` while later screens wait for their designs.
 
 Accessibility baseline: skip link, semantic landmarks, visible focus, labelled fields with described errors, status text alongside colour, keyboard-operable dialog and drawer, and reduced-motion support.
 
 ## Phase progress
 
 - **Phase 1 — Foundation:** built, with provider-account blockers listed above.
-- **Phase 2 — Auth and onboarding:** next.
-- Phases 3–7: not started.
+- **Phase 2 — Auth and onboarding:** built. Register → email OTP → profile → BVN/NIN → liveness → approved, plus sign-in, sign-out, reset and route guards.
+- **Phase 3 — Money core:** next.
+- Phases 4–7: not started.
 
-See [docs/PHASE-CHECKLIST.md](docs/PHASE-CHECKLIST.md) for the full plan, [docs/PHASE-1.md](docs/PHASE-1.md) for this phase's evidence, and [docs/IMPLEMENTATION-LOG.md](docs/IMPLEMENTATION-LOG.md) for a file-by-file explanation of what was built and why.
+See [docs/PHASE-CHECKLIST.md](docs/PHASE-CHECKLIST.md) for the full plan, [docs/PHASE-1.md](docs/PHASE-1.md) and [docs/PHASE-2.md](docs/PHASE-2.md) for evidence, and [docs/IMPLEMENTATION-LOG.md](docs/IMPLEMENTATION-LOG.md) for a file-by-file explanation, including Phase 2.
 
 ## Security notes
 
-- Passwords will use Argon2id; sessions are hashed, expiring and revocable (Phase 2).
+- Passwords use Argon2id; session tokens, email OTPs and reset tokens are stored hashed and expire.
 - httpOnly, SameSite=Lax cookies; Origin checks on every write; CORS restricted to the configured web origin.
-- Every restricted query will be scoped to the signed-in user; admin routes get separate middleware.
-- Raw BVN, NIN and liveness images are never stored; only masked identifiers, hashes and decisions.
+- Sign-in, register, resend, reset and KYC routes are rate limited; login timing is equalised for unknown emails.
+- Raw BVN, NIN and liveness images are never stored; only masked identifiers, keyed hashes and decisions.
+- Money-moving routes mount behind an approved-KYC gate; user queries are scoped to the session user.
 - Provider secrets stay in server environment variables and are never logged.
 - Webhook bodies are verified before storage and deduplicated; processing happens after the 200.

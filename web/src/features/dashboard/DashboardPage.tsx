@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { useMe } from '@/features/auth/useSession'
 import { CashFlowChart } from './CashFlowChart'
 import { TopNav } from './TopNav'
 
@@ -86,6 +87,16 @@ const walletRows: {
 ]
 
 export function DashboardPage() {
+  const { data: user } = useMe()
+  const now = new Date()
+  const hour = now.getHours()
+  const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening'
+  const day = now.getDate()
+  const ordinal = day % 10 === 1 && day !== 11 ? 'st' : day % 10 === 2 && day !== 12 ? 'nd' : day % 10 === 3 && day !== 13 ? 'rd' : 'th'
+  const weekday = now.toLocaleDateString('en-NG', { weekday: 'long' })
+  const month = now.toLocaleDateString('en-NG', { month: 'long' })
+  const dateLabel = `${weekday}, ${month} ${day}${ordinal}, ${now.getFullYear()}`
+  const accountName = user ? `${user.first_name} ${user.last_name}` : 'Paul Clarke'
   const [balanceVisible, setBalanceVisible] = useState(true)
   const [notificationIndex, setNotificationIndex] = useState(0)
   const [activeTab, setActiveTab] = useState<'All Transactions' | 'Wallets' | 'Beneficiaries'>(
@@ -124,6 +135,17 @@ export function DashboardPage() {
   return (
     <div className="min-h-dvh bg-ps-bg font-sans text-ps-ink">
       <TopNav />
+
+      {user && user.kyc_status !== 'approved' && (
+        <div className="mx-auto w-full max-w-[1440px] px-5 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FFD7C9] bg-[#FFEDE8] px-4 py-2.5 text-[12px] text-[#C94830]">
+            <span>Finish identity verification to unlock payouts.</span>
+            <Link to="/onboarding" className="font-semibold underline">
+              Continue verification
+            </Link>
+          </div>
+        </div>
+      )}
 
       <section className="relative h-[300px] overflow-hidden bg-[#0A1018]">
         <div
@@ -173,9 +195,9 @@ export function DashboardPage() {
 
         <div className="pointer-events-none relative mx-auto flex h-full max-w-[1440px] flex-col justify-end px-5 pb-8 lg:px-9 lg:pb-9">
           <h1 className="text-[30px] font-bold leading-[1.1] tracking-[-0.02em] text-white sm:text-[38px]">
-            Good Afternoon, Paul!
+            {greeting}, {user?.first_name ?? 'Paul'}!
           </h1>
-          <p className="mt-3 text-[14px] text-white/70 sm:text-[15px]">Saturday, December 25th, 2025</p>
+          <p className="mt-3 text-[14px] text-white/70 sm:text-[15px]">{dateLabel}</p>
 
           <div className="pointer-events-auto mt-5 flex gap-2 sm:gap-3 lg:hidden">
             <button
@@ -236,7 +258,7 @@ export function DashboardPage() {
             </button>
           </div>
           <p className="mt-2 text-[13px]">
-            <span className="text-ps-gray">****2345 Paul Clarke</span>{' '}
+            <span className="text-ps-gray">****2345 {accountName}</span>{' '}
             <Link to="/settings" className="ml-2 font-medium text-ps-blue hover:underline">
               View Account Details
             </Link>

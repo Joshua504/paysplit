@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import {
   ArrowLeftRight,
   Layers,
@@ -14,6 +14,19 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { DesignSystemPage } from '@/features/design/DesignSystemPage'
 import { ComingSoonPage } from '@/features/placeholder/ComingSoonPage'
 import { NotFoundPage } from '@/features/placeholder/NotFoundPage'
+import { AuthFrame } from '@/features/auth/ui'
+import { RequireAuth, RequireGuest } from '@/features/auth/guards'
+import { SplashPage } from '@/features/auth/SplashPage'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { RegisterPage } from '@/features/auth/RegisterPage'
+import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
+import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
+import { OnboardingSuccessPage } from '@/features/onboarding/OnboardingSuccessPage'
+import { ProfileBasicsPage } from '@/features/onboarding/ProfileBasicsPage'
+import { IdentityPage } from '@/features/onboarding/IdentityPage'
+import { LivenessPage } from '@/features/onboarding/LivenessPage'
+import { KYCCompletePage, SetupPlaceholderPage } from '@/features/onboarding/KYCCompletePage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -31,9 +44,31 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <Routes>
-            <Route index element={<Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route element={<AppShell />}>
+            <Route path="/" element={<SplashPage />} />
+
+            <Route element={<AuthFrame />}>
+              <Route element={<RequireGuest />}>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+              </Route>
+            </Route>
+
+            <Route element={<RequireAuth />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
+
+              <Route element={<AuthFrame />}>
+                <Route path="/onboarding" element={<OnboardingSuccessPage />} />
+                <Route path="/onboarding/profile" element={<ProfileBasicsPage />} />
+                <Route path="/onboarding/identity" element={<IdentityPage />} />
+                <Route path="/onboarding/liveness" element={<LivenessPage />} />
+                <Route path="/onboarding/complete" element={<KYCCompletePage />} />
+                <Route path="/onboarding/setup" element={<SetupPlaceholderPage />} />
+              </Route>
+
+              <Route element={<AppShell />}>
               <Route
                 path="/wallets"
                 element={
@@ -136,8 +171,9 @@ export default function App() {
                   />
                 }
               />
-              <Route path="/design" element={<DesignSystemPage />} />
-              <Route path="*" element={<NotFoundPage />} />
+                <Route path="/design" element={<DesignSystemPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
             </Route>
           </Routes>
         </BrowserRouter>

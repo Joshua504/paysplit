@@ -30,3 +30,14 @@ export function Brand({ compact, className }: { compact?: boolean; className?: s
     </span>
   )
 }
+
+
+/** The blue Paysplit mark used by the auth and dashboard designs. */
+export function PaysplitMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={cn('size-6', className)} aria-hidden="true">
+      <path d="M10 1.5h12l8.5 8.5v12L22 30.5H10L1.5 22V10z" fill="#33A7F5" />
+      <path d="M2 30L30 2" stroke="white" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  )
+}

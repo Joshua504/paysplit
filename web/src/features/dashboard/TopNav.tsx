@@ -1,7 +1,10 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Bell, Menu, Search, X } from 'lucide-react'
-import { cn } from '@/lib/cn'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
+import { Bell, ChevronDown, LogOut, Menu, Search, ShieldCheck, X } from 'lucide-react'
+import { PaysplitMark } from '@/components/Brand'
+import { logout } from '@/features/auth/api'
+import { useMe } from '@/features/auth/useSession'
 
 const secondaryTabs = [
   { label: 'Transactions', to: '/transactions' },
@@ -15,18 +18,20 @@ const notifications = [
   'Rent 2027 rule is ready for the next salary run.',
 ]
 
-export function PaysplitMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={cn('size-6', className)} aria-hidden="true">
-      <path d="M10 1.5h12l8.5 8.5v12L22 30.5H10L1.5 22V10z" fill="#33A7F5" />
-      <path d="M2 30L30 2" stroke="white" strokeWidth="2.6" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 export function TopNav() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const { data: user } = useMe()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const logoutMutation = useMutation({
+    mutationFn: logout,
+    onSuccess: () => {
+      queryClient.clear()
+      navigate('/login', { replace: true })
+    },
+  })
 
   return (
     <header className="relative z-30 border-b border-ps-line bg-white">
@@ -94,13 +99,51 @@ export function TopNav() {
             )}
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/avatar-paul.jpg"
-              alt=""
-              className="size-8 rounded-full object-cover ring-1 ring-black/5"
-            />
-            <span className="hidden text-[15px] font-medium text-ps-ink sm:block">Paul</span>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setUserMenuOpen((open) => !open)}
+              aria-expanded={userMenuOpen}
+              aria-label="Account menu"
+              className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-1.5 hover:bg-[#F7F8FA]"
+            >
+              <img
+                src="/avatar-paul.jpg"
+                alt=""
+                className="size-8 rounded-full object-cover ring-1 ring-black/5"
+              />
+              <span className="hidden text-[15px] font-medium text-ps-ink sm:block">
+                {user?.first_name ?? 'Paul'}
+              </span>
+              <ChevronDown className="hidden size-3.5 text-ps-gray sm:block" aria-hidden="true" />
+            </button>
+            {userMenuOpen && (
+              <div className="absolute right-0 top-[48px] w-[230px] rounded-xl border border-ps-line bg-white p-2 shadow-[0_18px_40px_-20px_rgba(23,25,24,0.3)]">
+                <div className="border-b border-ps-line px-3 py-2">
+                  <p className="truncate text-[12px] font-semibold text-ps-ink">
+                    {user ? `${user.first_name} ${user.last_name}` : 'Paysplit account'}
+                  </p>
+                  <p className="truncate text-[11px] text-ps-gray">{user?.email}</p>
+                </div>
+                <Link
+                  to={user?.kyc_status === 'approved' ? '/settings' : '/onboarding'}
+                  onClick={() => setUserMenuOpen(false)}
+                  className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-[12px] text-ps-ink hover:bg-[#F7F8FA]"
+                >
+                  <ShieldCheck className="size-4 text-ps-blue" aria-hidden="true" />
+                  {user?.kyc_status === 'approved' ? 'Profile & settings' : 'Finish verification'}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => logoutMutation.mutate()}
+                  disabled={logoutMutation.isPending}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[12px] text-[#C94830] hover:bg-[#FFEDE8] disabled:opacity-60"
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  {logoutMutation.isPending ? 'Signing out…' : 'Log out'}
+                </button>
+              </div>
+            )}
           </div>
 
           <button

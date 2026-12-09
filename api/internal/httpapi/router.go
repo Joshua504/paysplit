@@ -11,7 +11,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"paysplit/api/internal/config"
+	"paysplit/api/internal/dojah"
+	"paysplit/api/internal/mail"
 	"paysplit/api/internal/monnify"
+	"paysplit/api/internal/ratelimit"
 	"paysplit/api/internal/version"
 )
 
@@ -20,18 +23,30 @@ type Server struct {
 	log            *slog.Logger
 	db             *pgxpool.Pool
 	monnify        *monnify.Client
+	dojah          *dojah.Client
+	mailer         *mail.Mailer
+	limiter        *ratelimit.Limiter
 	allowedOrigins []string
 }
 
 func New(cfg *config.Config, log *slog.Logger, db *pgxpool.Pool) http.Handler {
+	allowedOrigins := []string{cfg.WebOrigin, cfg.AppURL, "http://localhost:5173"}
+	if !cfg.IsProduction() {
+		allowedOrigins = append(allowedOrigins, "http://127.0.0.1:5173")
+	}
 	s := &Server{
 		cfg:            cfg,
 		log:            log,
 		db:             db,
-		allowedOrigins: []string{cfg.WebOrigin, cfg.AppURL, "http://localhost:5173"},
+		mailer:         mail.New(cfg, log),
+		limiter:        ratelimit.New(),
+		allowedOrigins: allowedOrigins,
 	}
 	if cfg.MonnifyConfigured() {
 		s.monnify = monnify.New(cfg.MonnifyBaseURL, cfg.MonnifyAPIKey, cfg.MonnifySecretKey, cfg.MonnifyContractCode)
+	}
+	if cfg.DojahConfigured() {
+		s.dojah = dojah.New(cfg.DojahBaseURL, cfg.DojahAppID, cfg.DojahSecretKey, cfg.DojahPublicKey)
 	}
 
 	r := chi.NewRouter()
@@ -40,7 +55,7 @@ func New(cfg *config.Config, log *slog.Logger, db *pgxpool.Pool) http.Handler {
 	r.Use(securityHeaders)
 	r.Use(s.requestLogger)
 	r.Use(s.recoverer)
-	r.Use(middleware.Timeout(30 * time.Second))
+	r.Use(middleware.Timeout(60 * time.Second))
 	r.Use(bodyLimit)
 
 	r.Get("/healthz", s.health)
@@ -53,6 +68,25 @@ func New(cfg *config.Config, log *slog.Logger, db *pgxpool.Pool) http.Handler {
 		r.Route("/v1", func(r chi.Router) {
 			r.Get("/meta", s.meta)
 			r.Post("/webhooks/monnify", s.receiveMonnifyWebhook)
+
+			r.Route("/auth", func(r chi.Router) {
+				r.Post("/register", s.register)
+				r.Post("/verify-email", s.verifyEmail)
+				r.Post("/resend", s.resendVerification)
+				r.Post("/login", s.login)
+				r.Post("/logout", s.logout)
+				r.Post("/forgot-password", s.forgotPassword)
+				r.Post("/reset-password", s.resetPassword)
+			})
+
+			r.Group(func(r chi.Router) {
+				r.Use(s.requireAuth)
+				r.Get("/me", s.me)
+				r.Patch("/me", s.updateProfile)
+				r.Get("/kyc/status", s.kycStatus)
+				r.Post("/kyc/identity", s.submitIdentity)
+				r.Post("/kyc/liveness", s.submitLiveness)
+			})
 		})
 	})
 
@@ -84,7 +118,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 	defer cancel()
 
 	checks := map[string]string{"database": "ok"}

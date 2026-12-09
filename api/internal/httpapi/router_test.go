@@ -135,3 +135,43 @@ func TestSecurityHeaders(t *testing.T) {
 		t.Fatal("missing frame options")
 	}
 }
+
+func TestRequireApprovedKYC(t *testing.T) {
+	s := &Server{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	handler := s.requireApprovedKYC(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	for _, tc := range []struct {
+		name   string
+		user   *User
+		status int
+	}{
+		{name: "no session", user: nil, status: http.StatusUnauthorized},
+		{name: "unverified", user: &User{ID: "u1", KYCStatus: "not_started"}, status: http.StatusForbidden},
+		{name: "in progress", user: &User{ID: "u1", KYCStatus: "in_progress"}, status: http.StatusForbidden},
+		{name: "approved", user: &User{ID: "u1", KYCStatus: "approved"}, status: http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/wallets/w1/move", nil)
+			if tc.user != nil {
+				req = req.WithContext(withUser(req.Context(), tc.user))
+			}
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != tc.status {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
+			}
+		})
+	}
+}
+
+func TestLocalhostAlternateOriginAllowed(t *testing.T) {
+	req := httptest.NewRequest(http.MethodOptions, "/api/v1/meta", nil)
+	req.Header.Set("Origin", "http://127.0.0.1:5173")
+	rec := httptest.NewRecorder()
+	testServer(t, nil).ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204", rec.Code)
+	}
+}

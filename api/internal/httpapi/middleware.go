@@ -128,7 +128,7 @@ func (s *Server) originAllowed(origin string) bool {
 func bodyLimit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Body != nil {
-			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+			r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
 		}
 		next.ServeHTTP(w, r)
 	})
