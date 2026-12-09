@@ -4,7 +4,7 @@ PaySplit gives every verified salaried employee a dedicated salary account, then
 
 Built for the Talent Nation assessment. Nigeria, NGN only. Money is stored as integer kobo in a double-entry ledger.
 
-**Status:** Phase 1 (foundation) is built. Provider credentials are proven where possible; four external account actions still block the full Phase 1 exit check. See [Provider status](#provider-status) and [docs/PHASE-1.md](docs/PHASE-1.md).
+**Status:** Phase 1 (foundation) is built. Provider credentials are proven where possible; Monnify transfer entitlement and the deployment accounts still block the full Phase 1 exit check. See [Provider status](#provider-status) and [docs/PHASE-1.md](docs/PHASE-1.md).
 
 ## Stack
 
@@ -14,7 +14,7 @@ Built for the Talent Nation assessment. Nigeria, NGN only. Money is stored as in
 | API | Go 1.27, chi, pgx |
 | Database | Postgres 18 on Neon |
 | Payments | Monnify sandbox (reserved accounts, transfers) |
-| KYC | Didit (BVN/NIN + liveness) |
+| KYC | Dojah (BVN/NIN + liveness widget) |
 | Email | Brevo HTTP API |
 | Monitoring | Sentry |
 | Jobs | River (Phase 4) |
@@ -32,7 +32,7 @@ api/
   internal/httpapi      router, middleware, errors, webhook receiver
   internal/ledger, split Phase 3
   internal/monnify      collections + disbursements adapter
-  internal/didit        KYC session adapter
+  internal/dojah        KYC adapter (BVN, NIN, liveness, widget results)
   internal/brevo        transactional email adapter
   internal/money        naira <-> kobo without floats
   migrations            embedded SQL migrations
@@ -62,7 +62,7 @@ Useful commands:
 | Command | Purpose |
 | --- | --- |
 | `make migrate-status` | show applied and pending migrations |
-| `make providercheck` | verify DB, Monnify, Didit, Brevo and webhook signing |
+| `make providercheck` | verify DB, Monnify, Dojah, Brevo and webhook signing |
 | `make test` | Go tests + Vitest |
 | `make build` | API binary + production web bundle |
 | `make lint` | `go vet` + ESLint |
@@ -78,8 +78,14 @@ make providercheck ARGS="-create-reserved"
 # or:
 cd api && go run ./cmd/providercheck -create-reserved
 
-# Create a Didit KYC session and print the hosted URL
-cd api && go run ./cmd/providercheck -create-didit-session
+# Validate the sandbox BVN automatically (free and deterministic)
+make providercheck
+
+# Look up the sandbox NIN
+cd api && go run ./cmd/providercheck -dojah-nin 70123456789
+
+# Check a selfie image for liveness
+cd api && go run ./cmd/providercheck -dojah-liveness ./selfie.jpg
 
 # Name enquiry (needs sandbox-supported account data)
 cd api && go run ./cmd/providercheck -name-enquiry "058:0123456789"
@@ -98,7 +104,7 @@ cd api && go run ./cmd/providercheck \
 Browser ── /api ──► Go service (Render) ──► Neon Postgres
                           │
                           ├── Monnify (reserved accounts, disbursements)
-                          ├── Didit (identity + liveness)
+                          ├── Dojah (identity + liveness)
                           ├── Brevo (email)
                           └── Sentry (errors)
 ```
@@ -146,15 +152,16 @@ Verified on 9 December 2026 against the configured sandbox:
 | Monnify webhook signature | Pass (published HMAC-SHA512 vector) |
 | Brevo API key | Pass |
 | Webhook store + duplicate handling | Pass (local simulated events, duplicate detected) |
-| Didit KYC | Blocked: `DIDIT_AUTH_*` keys are for Didit Auth, not the verification API |
+| Dojah KYC | Pass: app id/public key present; sandbox BVN matched and NIN lookup returned a record |
 
 Actions needed before the Phase 1 exit check can pass in full:
 
 1. **Monnify disbursements.** Enable *Disbursements to third party accounts* in Settings → Preferences. Then email `integration-support@monnify.com` to (a) waive payout MFA/OTP for automated transfers and (b) whitelist the server's static IP. Set `MONNIFY_WALLET_ACCOUNT` to the funding wallet.
-2. **Didit verification.** Create a KYC workflow in the Didit console, then set `DIDIT_API_KEY` (verification API key) and `DIDIT_WORKFLOW_ID` (published workflow UUID). The existing `DIDIT_AUTH_*` values cannot access `/v3/session`.
-3. **Webhook delivery.** Configure the Monnify sandbox webhook URL to `https://<api-host>/api/v1/webhooks/monnify` and run a simulator payment. The local receiver and dedupe path are already proven with signed/simulated payloads.
-4. **Sentry, Render, Vercel.** Create the projects and add `SENTRY_DSN`; deployment is Phase 7.
-5. **Brevo sender.** Verify `no-reply@paysplit.app` (or change `BREVO_SENDER_EMAIL`) before real email sends.
+2. **Webhook delivery.** Configure the Monnify sandbox webhook URL to `https://<api-host>/api/v1/webhooks/monnify` and run a simulator payment. The local receiver and dedupe path are already proven with signed/simulated payloads.
+3. **Sentry, Render, Vercel.** Create the projects and add `SENTRY_DSN`; deployment is Phase 7.
+4. **Brevo sender.** Verify `no-reply@paysplit.app` (or change `BREVO_SENDER_EMAIL`) before real email sends.
+
+The Dojah liveness widget will be wired in Phase 2 using the public key that is already configured; the API adapter can already verify widget results server-side.
 
 ## Configuration
 
@@ -170,7 +177,8 @@ All secrets live in `.env` server-side and are never included in the web build.
 | `MONNIFY_BASE_URL` | sandbox or live base URL |
 | `MONNIFY_API_KEY`, `MONNIFY_SECRET_KEY`, `MONNIFY_CONTRACT_CODE` | Monnify credentials |
 | `MONNIFY_WALLET_ACCOUNT` | source wallet for disbursements |
-| `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID` | verification credentials |
+| `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `DOJAH_PUBLIC_KEY` | KYC API credentials and browser widget public key |
+| `DOJAH_BASE_URL` | optional; sandbox outside production, live in production |
 | `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | email |
 
 ## Design system

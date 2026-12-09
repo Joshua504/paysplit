@@ -29,9 +29,10 @@ type Config struct {
 	MonnifyContractCode  string
 	MonnifyWalletAccount string
 
-	DiditBaseURL    string
-	DiditAPIKey     string
-	DiditWorkflowID string
+	DojahBaseURL   string
+	DojahAppID     string
+	DojahSecretKey string
+	DojahPublicKey string
 
 	BrevoAPIKey      string
 	BrevoSenderEmail string
@@ -44,8 +45,13 @@ type Config struct {
 func Load() (*Config, error) {
 	loadDotEnv()
 
+	envName := env("APP_ENV", "development")
+	dojahBaseURL := env("DOJAH_BASE_URL", "")
+	if dojahBaseURL == "" {
+		dojahBaseURL = defaultDojahBaseURL(envName)
+	}
 	c := &Config{
-		Env:           env("APP_ENV", "development"),
+		Env:           envName,
 		AppURL:        env("APP_URL", "http://localhost:5173"),
 		WebOrigin:     env("WEB_ORIGIN", "http://localhost:5173"),
 		APIPort:       env("API_PORT", "8080"),
@@ -61,9 +67,10 @@ func Load() (*Config, error) {
 		MonnifyContractCode:  env("MONNIFY_CONTRACT_CODE", ""),
 		MonnifyWalletAccount: env("MONNIFY_WALLET_ACCOUNT", ""),
 
-		DiditBaseURL:    strings.TrimRight(env("DIDIT_BASE_URL", "https://verification.didit.me"), "/"),
-		DiditAPIKey:     env("DIDIT_API_KEY", ""),
-		DiditWorkflowID: env("DIDIT_WORKFLOW_ID", ""),
+		DojahBaseURL:   strings.TrimRight(dojahBaseURL, "/"),
+		DojahAppID:     env("DOJAH_APP_ID", ""),
+		DojahSecretKey: env("DOJAH_SECRET_KEY", ""),
+		DojahPublicKey: env("DOJAH_PUBLIC_KEY", ""),
 
 		BrevoAPIKey:      env("BREVO_API_KEY", ""),
 		BrevoSenderEmail: env("BREVO_SENDER_EMAIL", "no-reply@paysplit.app"),
@@ -100,12 +107,25 @@ func (c *Config) MonnifyConfigured() bool {
 	return c.MonnifyAPIKey != "" && c.MonnifySecretKey != "" && c.MonnifyContractCode != ""
 }
 
-// DiditConfigured reports whether the KYC adapter has an API key and workflow.
-func (c *Config) DiditConfigured() bool {
-	return c.DiditAPIKey != "" && c.DiditWorkflowID != ""
+// DojahConfigured reports whether server-side KYC calls can be authenticated.
+func (c *Config) DojahConfigured() bool {
+	return c.DojahAppID != "" && c.DojahSecretKey != ""
+}
+
+// DojahWidgetConfigured reports whether the browser liveness widget has the
+// app id and public key it needs. The public key is safe to ship.
+func (c *Config) DojahWidgetConfigured() bool {
+	return c.DojahAppID != "" && c.DojahPublicKey != ""
 }
 
 func (c *Config) BrevoConfigured() bool { return c.BrevoAPIKey != "" }
+
+func defaultDojahBaseURL(envName string) string {
+	if envName == "production" {
+		return "https://api.dojah.io"
+	}
+	return "https://sandbox.dojah.io"
+}
 
 // loadDotEnv walks up from the working directory so `go run ./cmd/server` and
 // editor test runners both find the repository-root .env.

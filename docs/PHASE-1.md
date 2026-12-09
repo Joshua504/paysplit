@@ -2,18 +2,18 @@
 
 9 December 2026
 
-This phase set up the repo, proved the parts of the provider stack that the account allows, wrote the first schema and built the design foundation. It is complete as code; four provider-account actions below are needed before the phase exit check can pass in full.
+This phase set up the repo, proved the parts of the provider stack that the account allows, wrote the first schema and built the design foundation. It is complete as code; the provider-account actions below are needed before the phase exit check can pass in full.
 
 ## Checklist outcomes
 
 | Checklist item | Status | Evidence |
 | --- | --- | --- |
-| Create Monnify, Dojah/Didit, Neon, Brevo, Sentry, Render and Vercel accounts | Partial | Monnify, Neon and Brevo credentials work. Didit Auth exists but does not grant verification API access. Sentry, Render and Vercel are not created yet. |
+| Create Monnify, Dojah, Neon, Brevo, Sentry, Render and Vercel accounts | Partial | Monnify, Dojah, Neon and Brevo credentials work. Sentry, Render and Vercel are not created yet. |
 | Set up the repo, `.gitignore` and `.env` | Done | Go API + React app in one repo; `.env` ignored and quoted correctly; `.env.example` documents every variable; `make` targets for setup, run, migrate, test and build. |
 | Prove reserved account creation and a webhook from a test payment | Partial | Reserved account created through the adapter: `ACTIVE`, Wema and Sterling accounts returned. Webhook receiver verifies signatures, stores once and rejects duplicates (proven locally). Monnify has not delivered a real event because no public webhook URL is configured yet. |
 | Prove a transfer without manual OTP | Blocked | Adapter implemented and exercised; Monnify reports disbursements are not enabled on the account. Requires disbursement approval, MFA/OTP waiver, static IP whitelist and `MONNIFY_WALLET_ACCOUNT`. |
-| Prove BVN or NIN verification and the liveness widget | Blocked | Didit adapter implemented; the configured `DIDIT_AUTH_*` keys return 401 on `/v3/workflows` and `/v3/session`. Requires a verification API key and a published KYC workflow UUID. |
-| Write the first database migrations | Done | `0001_init.sql` applied to Neon. 23 product tables + `schema_migrations`. Ledger balance and append-only constraints proven. |
+| Prove BVN or NIN verification and the liveness widget | Partial | Dojah adapter implemented. Sandbox BVN validation matched and NIN lookup returned a record. The browser liveness widget is a Phase 2 onboarding screen; the public key is configured and the server-side liveness endpoint is implemented. |
+| Write the first database migrations | Done | `0001_init.sql` and `0002_dojah.sql` applied to Neon. 23 product tables + `schema_migrations`. Ledger balance and append-only constraints proven. |
 | Add design tokens, app layout and base components | Done | Tokens, app shell, mobile drawer, dashboard and `/design` inventory. Production build, ESLint and Vitest pass. |
 
 ## Provider evidence
@@ -62,14 +62,17 @@ second delivery → 200 {"received":true,"duplicate":true}
 - A balanced transaction committed with sum `0`, and deleting an entry was rejected: `ledger_entries is append-only`.
 - Unique constraints cover provider references, account numbers, one run per salary payment, one transfer per run item, one rule per destination and one ledger account per wallet/salary/payout.
 
-### Didit
+### Dojah
 
 ```
-GET /v3/workflows/  → 401
-POST /v3/session/   → 401
+✓ dojah widget keys            app id and public key present
+✓ dojah bvn validate           matched · 2*******222
+✓ dojah nin lookup             7*******789 · John Musa
 ```
 
-The env file labels these as **Didit Authentication** credentials. KYC uses the verification platform API (`x-api-key` + published `workflow_id`), which is a different product. Provide those two values and `providercheck -create-didit-session` will create a hosted BVN/NIN + liveness session and print its URL.
+The adapter sends the secret key raw in `Authorization` plus `AppId`, never a Bearer token. Sandbox BVN `22222222222` matched the documented John Musa profile, and NIN `70123456789` returned an identity record. Identifiers are masked locally before they leave the adapter.
+
+Liveness can be checked server-side through `/api/v1/ml/liveness` (`-dojah-liveness <image>`). The hosted browser widget will be built into onboarding in Phase 2 with the configured public key; the server confirms its result through `/api/v1/kyc/verification?reference_id=...`.
 
 ## Frontend evidence
 
@@ -83,7 +86,7 @@ The env file labels these as **Didit Authentication** credentials. KYC uses the 
 
 ## Decisions made
 
-1. **Didit instead of Dojah** — per your instruction. The adapter is behind an interface-shaped package and the schema stores `provider`, so a Dojah adapter can be added without a migration.
+1. **Dojah for KYC** — the PRD's original choice and the credentials now in `.env`. Migration `0002_dojah.sql` makes it the default provider and allows Dojah webhook events.
 2. **All partner banks for reserved accounts** — sandbox rejected a preferred-bank request; asking for all also gives the customer multiple funding options.
 3. **Webhook storage now, processing later** — proves receipt and dedupe without pre-empting Phase 4's River job.
 4. **pgx `exec` mode for Neon** — Neon's pooled endpoint runs PgBouncer; disabling the prepared-statement cache avoids cross-transaction surprises.
@@ -92,12 +95,12 @@ The env file labels these as **Didit Authentication** credentials. KYC uses the 
 ## Blockers before the Phase 1 exit check
 
 1. Enable Monnify disbursements, request the OTP waiver, whitelist the static IP, set `MONNIFY_WALLET_ACCOUNT`.
-2. Add Didit verification key + workflow UUID, then create a sandbox session.
-3. Configure the Monnify sandbox webhook URL to a public API host and run one simulator payment.
-4. Create Sentry/Render/Vercel projects; add `SENTRY_DSN` when available.
-5. Verify the Brevo sender address.
+2. Configure the Monnify sandbox webhook URL to a public API host and run one simulator payment.
+3. Create Sentry/Render/Vercel projects; add `SENTRY_DSN` when available.
+4. Verify the Brevo sender address.
+5. Build the Dojah liveness widget into the Phase 2 onboarding screen (no credential blocker).
 
-Until (1) and (2) are resolved, the provider portion of the exit check cannot be marked green. The code paths and diagnostics are ready.
+Until Monnify disbursements and webhook delivery are resolved, the provider portion of the exit check cannot be marked green. The code paths and diagnostics are ready.
 
 ## Phase 2 inputs
 
@@ -110,4 +113,4 @@ Phase 2 can start on the current schema without another migration:
 - Backend eligibility gate: unverified users can save wallets, beneficiaries and draft rules but cannot move money.
 - Sign-up and onboarding screens behind the existing design system.
 
-The one dependency worth resolving first is the Didit verification key, because onboarding must show a working liveness flow rather than a stub.
+Dojah credentials are already working, so onboarding can show a real liveness widget without waiting on another provider account. Monnify disbursement approval remains the long-lead item.

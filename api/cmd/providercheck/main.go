@@ -4,7 +4,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,7 +17,7 @@ import (
 	"paysplit/api/internal/brevo"
 	"paysplit/api/internal/config"
 	"paysplit/api/internal/db"
-	"paysplit/api/internal/didit"
+	"paysplit/api/internal/dojah"
 	"paysplit/api/internal/money"
 	"paysplit/api/internal/monnify"
 	"paysplit/api/migrations"
@@ -61,7 +63,9 @@ func main() {
 		transferAccount = flag.String("transfer-account", "", "destination account number")
 		transferName    = flag.String("transfer-name", "", "destination account name from name enquiry")
 		transferAmount  = flag.String("transfer-amount", "10", "transfer amount in naira")
-		createDidit     = flag.Bool("create-didit-session", false, "create a Didit KYC session and print its URL")
+		dojahBVN        = flag.String("dojah-bvn", "", "BVN to validate with Dojah (defaults to the sandbox test BVN outside production)")
+		dojahNIN        = flag.String("dojah-nin", "", "NIN to look up with Dojah")
+		dojahLiveness   = flag.String("dojah-liveness", "", "path to an image or base64 file for a Dojah liveness check")
 		sendTestEmail   = flag.String("send-test-email", "", "send a test email to this address")
 		skipDB          = flag.Bool("skip-db", false, "skip database checks")
 	)
@@ -75,6 +79,7 @@ func main() {
 
 	fmt.Printf("PaySplit provider check · %s · env=%s\n", time.Now().Format(time.RFC3339), cfg.Env)
 	fmt.Println("Monnify:", strings.TrimPrefix(cfg.MonnifyBaseURL, "https://"), "contract", mask(cfg.MonnifyContractCode))
+	fmt.Println("Dojah:", strings.TrimPrefix(cfg.DojahBaseURL, "https://"))
 	fmt.Println()
 
 	c := &checker{}
@@ -106,7 +111,7 @@ func main() {
 		c.add("monnify config", skip, "MONNIFY_API_KEY / SECRET_KEY / CONTRACT_CODE not fully set")
 	}
 
-	checkDidit(ctx, c, cfg, *createDidit)
+	checkDojah(ctx, c, cfg, *dojahBVN, *dojahNIN, *dojahLiveness)
 	checkBrevo(ctx, c, cfg, *sendTestEmail)
 	checkWebhookSignature(c)
 
@@ -269,46 +274,76 @@ func checkTransfer(ctx context.Context, c *checker, client *monnify.Client, cfg 
 	}
 }
 
-func checkDidit(ctx context.Context, c *checker, cfg *config.Config, createSession bool) {
-	if !cfg.DiditConfigured() {
-		detail := "set DIDIT_API_KEY and DIDIT_WORKFLOW_ID (verification platform keys, not Didit Auth)"
-		if cfg.DiditAPIKey != "" {
-			detail = "DIDIT_WORKFLOW_ID is missing"
-		}
-		c.add("didit kyc", skip, detail)
+func checkDojah(ctx context.Context, c *checker, cfg *config.Config, bvn, nin, livenessFile string) {
+	if !cfg.DojahConfigured() {
+		c.add("dojah kyc", skip, "set DOJAH_APP_ID and DOJAH_SECRET_KEY")
 		return
 	}
-	client := didit.New(cfg.DiditBaseURL, cfg.DiditAPIKey, cfg.DiditWorkflowID)
-
-	workflows, err := client.Workflows(ctx)
-	if err != nil {
-		c.add("didit kyc", fail, "%v", err)
-		return
-	}
-	found := false
-	var ids []string
-	for _, w := range workflows {
-		if w.WorkflowID == cfg.DiditWorkflowID {
-			found = true
-		}
-		ids = append(ids, fmt.Sprintf("%s (%s)", w.WorkflowID, w.Status))
-	}
-	if !found {
-		c.add("didit kyc", fail, "DIDIT_WORKFLOW_ID not found. available: %s", strings.Join(ids, ", "))
-		return
+	client := dojah.New(cfg.DojahBaseURL, cfg.DojahAppID, cfg.DojahSecretKey, cfg.DojahPublicKey)
+	if cfg.DojahWidgetConfigured() {
+		c.add("dojah widget keys", pass, "app id and public key present")
+	} else {
+		c.add("dojah widget keys", warn, "DOJAH_PUBLIC_KEY is missing; the liveness widget needs it")
 	}
 
-	if !createSession {
-		c.add("didit kyc", pass, "API key valid, workflow found")
-		return
+	// Sandbox verification is free and deterministic, so prove the credentials
+	// automatically outside production. In production only run when asked.
+	useTestIdentity := false
+	if bvn == "" && !cfg.IsProduction() {
+		bvn = "22222222222"
+		useTestIdentity = true
 	}
-	callback := strings.TrimRight(cfg.AppURL, "/") + "/onboarding/kyc/callback"
-	session, err := client.CreateSession(ctx, "paysplit-probe-"+fmt.Sprint(time.Now().UnixNano()), callback, map[string]any{"probe": true})
+	if bvn != "" {
+		req := dojah.BVNRequest{BVN: bvn}
+		if useTestIdentity {
+			req.FirstName, req.LastName, req.DOB = "John", "Musa", "1997-05-16"
+		}
+		res, err := client.ValidateBVN(ctx, req)
+		if err != nil {
+			c.add("dojah bvn validate", fail, "%v", err)
+		} else if res.Matched {
+			c.add("dojah bvn validate", pass, "matched · %s", res.IdentifierMasked)
+		} else {
+			c.add("dojah bvn validate", warn, "credentials valid, BVN/name did not match · %s", res.IdentifierMasked)
+		}
+	} else {
+		c.add("dojah bvn validate", skip, "pass -dojah-bvn to run a production check")
+	}
+
+	if nin != "" {
+		res, err := client.LookupNIN(ctx, dojah.NINRequest{NIN: nin})
+		if err != nil {
+			c.add("dojah nin lookup", fail, "%v", err)
+		} else {
+			c.add("dojah nin lookup", pass, "%s · %s %s", res.IdentifierMasked, res.FirstName, res.LastName)
+		}
+	}
+
+	if livenessFile != "" {
+		image, err := loadImage(livenessFile)
+		if err != nil {
+			c.add("dojah liveness", fail, "%v", err)
+		} else if res, err := client.CheckLiveness(ctx, image); err != nil {
+			c.add("dojah liveness", fail, "%v", err)
+		} else {
+			c.add("dojah liveness", pass, "passed=%t · %.1f%% · face=%t", res.Passed, res.Probability, res.FaceDetected)
+		}
+	}
+}
+
+func loadImage(path string) (string, error) {
+	raw, err := os.ReadFile(path)
 	if err != nil {
-		c.add("didit kyc session", fail, "%v", err)
-		return
+		return "", err
 	}
-	c.add("didit kyc session", pass, "%s · %s", session.Status, session.URL)
+	if bytes.HasPrefix(raw, []byte("\x89PNG")) || bytes.HasPrefix(raw, []byte{0xFF, 0xD8}) {
+		return base64.StdEncoding.EncodeToString(raw), nil
+	}
+	value := strings.TrimSpace(string(raw))
+	if i := strings.Index(value, "base64,"); i >= 0 {
+		value = value[i+len("base64,"):]
+	}
+	return value, nil
 }
 
 func checkBrevo(ctx context.Context, c *checker, cfg *config.Config, sendTo string) {
