@@ -1,0 +1,127 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/manrope';
+@import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+
+@theme {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+
+  /* Warm paper, deep pine, marigold accent */
+  --color-paper: #f5f3ec;
+  --color-paper-deep: #edeae1;
+  --color-surface: #ffffff;
+  --color-ink: #101815;
+  --color-ink-soft: #38453f;
+  --color-muted: #69756f;
+  --color-line: #e2dfd5;
+  --color-line-strong: #cfcbbf;
+
+  --color-brand: #0e5c46;
+  --color-brand-strong: #0a4434;
+  --color-brand-soft: #e4f0e9;
+  --color-brand-tint: #f0f7f3;
+
+  --color-accent: #e7b54a;
+  --color-accent-soft: #fdf3dc;
+
+  --color-danger: #b42318;
+  --color-danger-soft: #fdeceb;
+  --color-warning: #a35a06;
+  --color-warning-soft: #fdf0df;
+  --color-success: #067647;
+  --color-success-soft: #e7f6ed;
+  --color-info: #175cd3;
+  --color-info-soft: #eaf1fd;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+
+  --shadow-card: 0 1px 2px rgb(16 24 21 / 0.04), 0 12px 32px -20px rgb(16 24 21 / 0.28);
+  --shadow-raised: 0 2px 4px rgb(16 24 21 / 0.05), 0 24px 48px -24px rgb(16 24 21 / 0.35);
+  --shadow-pop: 0 24px 64px -20px rgb(16 24 21 / 0.35);
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-brand) 22%, white);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Native dialog backdrop is styled here so Modal stays dependency-free. */
+  dialog::backdrop {
+    background: rgb(16 24 21 / 0.48);
+    backdrop-filter: blur(2px);
+  }
+}
+
+@layer utilities {
+  .salary-card-bg {
+    background-image:
+      radial-gradient(120% 130% at 100% 0%, rgb(231 181 74 / 0.26) 0%, transparent 46%),
+      radial-gradient(90% 120% at 0% 100%, rgb(255 255 255 / 0.1) 0%, transparent 45%);
+  }
+
+  .fine-grid {
+    background-image:
+      linear-gradient(to right, rgb(16 24 21 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(16 24 21 / 0.045) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,23 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+api/bin/
+api/coverage.out
+coverage/
+
+# Editor and OS noise
+.idea/
+.vscode/
+.DS_Store
+
+# Logs and local artifacts
+*.log
+tmp/
