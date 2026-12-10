@@ -23,6 +23,7 @@ type walletPayload struct {
 	Category     string  `json:"category"`
 	TargetAmount *int64  `json:"target_amount"`
 	Description  *string `json:"description"`
+	AccentColor  string  `json:"accent_color"`
 }
 
 type walletUpdatePayload struct {
@@ -30,23 +31,49 @@ type walletUpdatePayload struct {
 	Category     *string `json:"category"`
 	TargetAmount *int64  `json:"target_amount"`
 	Description  *string `json:"description"`
+	AccentColor  *string `json:"accent_color"`
+	ClearTarget  bool    `json:"clear_target"`
 }
 
 type walletResponse struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	Category     string    `json:"category"`
-	TargetAmount *int64    `json:"target_amount"`
-	Description  *string   `json:"description"`
-	Balance      int64     `json:"balance"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID             string      `json:"id"`
+	Name           string      `json:"name"`
+	Category       string      `json:"category"`
+	TargetAmount   *int64      `json:"target_amount"`
+	Description    *string     `json:"description"`
+	AccentColor    string      `json:"accent_color"`
+	Balance        int64       `json:"balance"`
+	TotalAllocated int64       `json:"total_allocated"`
+	TotalMovedBack int64       `json:"total_moved_back"`
+	LinkedRule     *walletRule `json:"linked_rule,omitempty"`
+	CreatedAt      time.Time   `json:"created_at"`
+	UpdatedAt      time.Time   `json:"updated_at"`
+}
+
+type walletRule struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Method string `json:"method"`
+	Value  int64  `json:"value"`
+	Status string `json:"status"`
+}
+
+var walletAccents = map[string]bool{
+	"green": true, "orange": true, "purple": true, "blue": true, "gold": true, "red": true,
+}
+
+func normalizeAccent(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if !walletAccents[value] {
+		return "green"
+	}
+	return value
 }
 
 func (s *Server) listWallets(w http.ResponseWriter, r *http.Request) {
 	user := userFrom(r.Context())
 	rows, err := s.db.Query(r.Context(), `
-		SELECT id::text, name, category, target_amount, description, created_at, updated_at
+		SELECT id::text, name, category, target_amount, description, accent_color, created_at, updated_at
 		FROM wallets
 		WHERE user_id = $1 AND deleted_at IS NULL
 		ORDER BY created_at`, user.ID)
@@ -61,7 +88,7 @@ func (s *Server) listWallets(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var wallet walletResponse
 		if err := rows.Scan(&wallet.ID, &wallet.Name, &wallet.Category, &wallet.TargetAmount,
-			&wallet.Description, &wallet.CreatedAt, &wallet.UpdatedAt); err != nil {
+			&wallet.Description, &wallet.AccentColor, &wallet.CreatedAt, &wallet.UpdatedAt); err != nil {
 			s.logRequestError(r, err, "scan wallet failed")
 			Error(w, r, http.StatusInternalServerError, "internal_error", "Could not load your wallets.", nil)
 			return
@@ -106,6 +133,7 @@ func (s *Server) createWallet(w http.ResponseWriter, r *http.Request) {
 		Error(w, r, http.StatusUnprocessableEntity, "validation_error", "Description is too long.", map[string]string{"description": "Description is too long."})
 		return
 	}
+	accent := normalizeAccent(req.AccentColor)
 
 	ctx := r.Context()
 	tx, err := s.db.Begin(ctx)
@@ -118,10 +146,10 @@ func (s *Server) createWallet(w http.ResponseWriter, r *http.Request) {
 
 	var id string
 	err = tx.QueryRow(ctx, `
-		INSERT INTO wallets (user_id, name, category, target_amount, description)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO wallets (user_id, name, category, target_amount, description, accent_color)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id::text`,
-		user.ID, name, category, req.TargetAmount, req.Description).Scan(&id)
+		user.ID, name, category, req.TargetAmount, req.Description, accent).Scan(&id)
 	if err != nil {
 		if isUniqueViolation(err) {
 			Error(w, r, http.StatusConflict, "wallet_name_taken", "You already have a wallet with this name.", map[string]string{"name": "Choose a different name."})
@@ -144,7 +172,7 @@ func (s *Server) createWallet(w http.ResponseWriter, r *http.Request) {
 
 	JSON(w, r, http.StatusCreated, map[string]any{"wallet": walletResponse{
 		ID: id, Name: name, Category: category, TargetAmount: req.TargetAmount, Description: req.Description,
-		Balance: 0, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+		AccentColor: accent, Balance: 0, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 	}})
 }
 
@@ -157,11 +185,11 @@ func (s *Server) getWallet(w http.ResponseWriter, r *http.Request) {
 	}
 	var wallet walletResponse
 	err := s.db.QueryRow(r.Context(), `
-		SELECT id::text, name, category, target_amount, description, created_at, updated_at
+		SELECT id::text, name, category, target_amount, description, accent_color, created_at, updated_at
 		FROM wallets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
 		walletID, user.ID).
 		Scan(&wallet.ID, &wallet.Name, &wallet.Category, &wallet.TargetAmount,
-			&wallet.Description, &wallet.CreatedAt, &wallet.UpdatedAt)
+			&wallet.Description, &wallet.AccentColor, &wallet.CreatedAt, &wallet.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		Error(w, r, http.StatusNotFound, "not_found", "Wallet not found.", nil)
 		return
@@ -177,6 +205,7 @@ func (s *Server) getWallet(w http.ResponseWriter, r *http.Request) {
 		Error(w, r, http.StatusInternalServerError, "internal_error", "Could not load the wallet.", nil)
 		return
 	}
+	s.fillWalletDetail(r.Context(), &wallet)
 	JSON(w, r, http.StatusOK, map[string]any{"wallet": wallet})
 }
 
@@ -208,19 +237,25 @@ func (s *Server) updateWallet(w http.ResponseWriter, r *http.Request) {
 		Error(w, r, http.StatusUnprocessableEntity, "validation_error", "Target must be greater than zero.", map[string]string{"target_amount": "Target must be greater than zero."})
 		return
 	}
+	var accentPtr *string
+	if req.AccentColor != nil {
+		accent := normalizeAccent(*req.AccentColor)
+		accentPtr = &accent
+	}
 
 	var wallet walletResponse
 	err := s.db.QueryRow(r.Context(), `
 		UPDATE wallets
 		SET name = COALESCE($3, name),
 		    category = COALESCE($4, category),
-		    target_amount = COALESCE($5, target_amount),
-		    description = COALESCE($6, description)
+		    target_amount = CASE WHEN $8 THEN NULL ELSE COALESCE($5, target_amount) END,
+		    description = COALESCE($6, description),
+		    accent_color = COALESCE($7, accent_color)
 		WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-		RETURNING id::text, name, category, target_amount, description, created_at, updated_at`,
-		walletID, user.ID, req.Name, categoryPtr, req.TargetAmount, req.Description).
+		RETURNING id::text, name, category, target_amount, description, accent_color, created_at, updated_at`,
+		walletID, user.ID, req.Name, categoryPtr, req.TargetAmount, req.Description, accentPtr, req.ClearTarget).
 		Scan(&wallet.ID, &wallet.Name, &wallet.Category, &wallet.TargetAmount,
-			&wallet.Description, &wallet.CreatedAt, &wallet.UpdatedAt)
+			&wallet.Description, &wallet.AccentColor, &wallet.CreatedAt, &wallet.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		Error(w, r, http.StatusNotFound, "not_found", "Wallet not found.", nil)
 		return
@@ -389,4 +424,88 @@ func (s *Server) walletBalance(ctx context.Context, walletID string) (int64, err
 		return 0, err
 	}
 	return ledger.Balance(ctx, s.db, accountID, true)
+}
+
+// fillWalletDetail adds allocation totals and the linked rule to a wallet.
+func (s *Server) fillWalletDetail(ctx context.Context, wallet *walletResponse) {
+	var accountID string
+	err := s.db.QueryRow(ctx,
+		`SELECT id::text FROM ledger_accounts WHERE wallet_id = $1 AND type = 'wallet'`, wallet.ID).Scan(&accountID)
+	if err == nil {
+		_ = s.db.QueryRow(ctx, `
+			SELECT COALESCE(SUM(CASE WHEN amount < 0 THEN -amount ELSE 0 END), 0),
+			       COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0)
+			FROM ledger_entries WHERE account_id = $1`, accountID).
+			Scan(&wallet.TotalAllocated, &wallet.TotalMovedBack)
+	}
+
+	var rule walletRule
+	err = s.db.QueryRow(ctx, `
+		SELECT id::text, name, method, value, status
+		FROM split_rules
+		WHERE wallet_id = $1 AND deleted_at IS NULL
+		ORDER BY created_at DESC LIMIT 1`, wallet.ID).
+		Scan(&rule.ID, &rule.Name, &rule.Method, &rule.Value, &rule.Status)
+	if err == nil {
+		wallet.LinkedRule = &rule
+	}
+}
+
+type walletActivityItem struct {
+	ID          string    `json:"id"`
+	Reference   string    `json:"reference"`
+	Type        string    `json:"type"`
+	Description string    `json:"description"`
+	Amount      int64     `json:"amount"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+func (s *Server) walletActivity(w http.ResponseWriter, r *http.Request) {
+	user := userFrom(r.Context())
+	walletID := chi.URLParam(r, "id")
+	if !isUUID(walletID) {
+		Error(w, r, http.StatusBadRequest, "invalid_id", "Invalid wallet id.", nil)
+		return
+	}
+	var owns bool
+	err := s.db.QueryRow(r.Context(),
+		`SELECT EXISTS(SELECT 1 FROM wallets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL)`,
+		walletID, user.ID).Scan(&owns)
+	if err != nil {
+		s.logRequestError(r, err, "wallet activity ownership failed")
+		Error(w, r, http.StatusInternalServerError, "internal_error", "Could not load wallet activity.", nil)
+		return
+	}
+	if !owns {
+		Error(w, r, http.StatusNotFound, "not_found", "Wallet not found.", nil)
+		return
+	}
+
+	rows, err := s.db.Query(r.Context(), `
+		SELECT t.id::text, t.reference, t.type, COALESCE(t.description, ''), e.amount, t.created_at
+		FROM ledger_entries e
+		JOIN ledger_transactions t ON t.id = e.transaction_id
+		WHERE e.account_id = (
+			SELECT id FROM ledger_accounts WHERE wallet_id = $1 AND type = 'wallet'
+		)
+		ORDER BY t.created_at DESC, e.id DESC
+		LIMIT 50`, walletID)
+	if err != nil {
+		s.logRequestError(r, err, "wallet activity query failed")
+		Error(w, r, http.StatusInternalServerError, "internal_error", "Could not load wallet activity.", nil)
+		return
+	}
+	defer rows.Close()
+
+	items := []walletActivityItem{}
+	for rows.Next() {
+		var item walletActivityItem
+		if err := rows.Scan(&item.ID, &item.Reference, &item.Type, &item.Description, &item.Amount, &item.CreatedAt); err != nil {
+			s.logRequestError(r, err, "wallet activity scan failed")
+			Error(w, r, http.StatusInternalServerError, "internal_error", "Could not load wallet activity.", nil)
+			return
+		}
+		items = append(items, item)
+	}
+	JSON(w, r, http.StatusOK, map[string]any{"activity": items})
 }

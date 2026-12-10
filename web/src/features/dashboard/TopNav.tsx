@@ -12,7 +12,7 @@ const notifications = [
   'Rent 2027 rule is ready for the next salary run.',
 ]
 
-export function TopNav({ mode = 'app' }: { mode?: 'app' | 'kyc' }) {
+export function TopNav({ mode = 'app', active = 'Dashboard' }: { mode?: 'app' | 'kyc'; active?: string }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -95,20 +95,26 @@ export function TopNav({ mode = 'app' }: { mode?: 'app' | 'kyc' }) {
         >
           <Link
             to="/dashboard"
-            aria-current="page"
+            aria-current={active === 'Dashboard' ? 'page' : undefined}
             className="relative flex h-full w-[99px] items-center justify-center text-[15px] font-semibold text-ps-ink"
           >
             Dashboard
-            <span className="absolute inset-x-0 bottom-0 h-[3px] bg-ps-blue" />
+            {active === 'Dashboard' && <span className="absolute inset-x-0 bottom-0 h-[3px] bg-ps-blue" />}
           </Link>
           <div className="flex h-[36px] items-center border border-ps-line">
             {tabs.map((tab) => (
               <Link
                 key={tab.to}
                 to={tab.to}
-                className="flex h-full items-center border-r border-ps-line px-3 text-[15px] text-[#464646] transition-colors last:border-r-0 hover:bg-[#F9F9F9] hover:text-ps-ink"
+                aria-current={active === tab.label ? 'page' : undefined}
+                className={
+                  active === tab.label
+                    ? 'relative flex h-full items-center border-r border-ps-line bg-white px-3 text-[15px] font-semibold text-ps-ink last:border-r-0'
+                    : 'flex h-full items-center border-r border-ps-line px-3 text-[15px] text-[#464646] transition-colors last:border-r-0 hover:bg-[#F9F9F9] hover:text-ps-ink'
+                }
               >
                 {tab.label}
+                {active === tab.label && <span className="absolute inset-x-0 bottom-[-3px] h-[3px] bg-ps-blue" />}
               </Link>
             ))}
           </div>

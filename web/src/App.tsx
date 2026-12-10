@@ -5,8 +5,6 @@ import {
   Layers,
   Settings,
   SlidersHorizontal,
-  Users,
-  Wallet,
 } from 'lucide-react'
 import { AppShell } from '@/components/app/AppShell'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
@@ -26,7 +24,10 @@ import { OnboardingSuccessPage } from '@/features/onboarding/OnboardingSuccessPa
 import { ProfileBasicsPage } from '@/features/onboarding/ProfileBasicsPage'
 import { IdentityPage } from '@/features/onboarding/IdentityPage'
 import { LivenessPage } from '@/features/onboarding/LivenessPage'
-import { KYCCompletePage, SetupPlaceholderPage } from '@/features/onboarding/KYCCompletePage'
+import { KYCCompletePage } from '@/features/onboarding/KYCCompletePage'
+import { DestinationsPage } from '@/features/destinations/DestinationsPage'
+import { WalletDetailPage } from '@/features/destinations/WalletDetailPage'
+import { SetupChecklistPage } from '@/features/onboarding/SetupChecklistPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -67,43 +68,14 @@ export default function App() {
               <Route path="/onboarding/identity" element={<IdentityPage />} />
               <Route path="/onboarding/liveness" element={<LivenessPage />} />
               <Route path="/onboarding/complete" element={<KYCCompletePage />} />
-              <Route path="/onboarding/setup" element={<SetupPlaceholderPage />} />
+              <Route path="/onboarding/setup" element={<SetupChecklistPage />} />
+              <Route path="/wallets" element={<DestinationsPage tab="wallets" />} />
+              <Route path="/wallets/:id" element={<WalletDetailPage />} />
+              <Route path="/beneficiaries" element={<DestinationsPage tab="beneficiaries" />} />
 
               <Route element={<AppShell />}>
-              <Route
-                path="/wallets"
-                element={
-                  <ComingSoonPage
-                    title="Wallets"
-                    description="Name each goal, set a target and watch the balance move as every salary lands."
-                    phase="Phase 3"
-                    icon={<Wallet />}
-                    bullets={[
-                      'Create wallets with a category, target and description',
-                      'Balances, target progress and linked rule',
-                      'Block deletion while money or a pending transfer remains',
-                      'Move money back to the salary account where supported',
-                    ]}
-                  />
-                }
-              />
-              <Route
-                path="/beneficiaries"
-                element={
-                  <ComingSoonPage
-                    title="Beneficiaries"
-                    description="The people and bills you pay every month, verified once and paid automatically."
-                    phase="Phase 3"
-                    icon={<Users />}
-                    bullets={[
-                      'Account-name lookup before anything is saved',
-                      'Masked account details and categories',
-                      'Linked rule and full transfer history',
-                      'Edit or remove without losing history',
-                    ]}
-                  />
-                }
-              />
+
+
               <Route
                 path="/rules"
                 element={

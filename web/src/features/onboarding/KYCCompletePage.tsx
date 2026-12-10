@@ -1,6 +1,5 @@
 import { Link, Navigate } from 'react-router-dom'
 import { useMe } from '@/features/auth/useSession'
-import { TopNav } from '@/features/dashboard/TopNav'
 import { CheckBadge, FlowSteps, SuccessBurst } from './pieces'
 import { KYCFrame } from './KYCLayout'
 
@@ -53,32 +52,6 @@ export function KYCCompletePage() {
             className="relative mt-6 flex h-[50px] items-center justify-center rounded-xl bg-[#33A7F5] text-[14px] font-semibold text-white transition-colors hover:bg-[#1E9AE8]"
           >
             Continue to Setup Checklist
-          </Link>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export function SetupPlaceholderPage() {
-  return (
-    <div className="min-h-dvh bg-[#F7F8FA]">
-      <TopNav mode="kyc" />
-      <div className="mx-auto max-w-[720px] px-5 py-12">
-        <div className="rounded-[18px] border border-[#E4E4E4] bg-white p-8">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#33A7F5]">Step 2</p>
-          <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.02em] text-[#171918]">
-            Setup Checklist
-          </h1>
-          <p className="mt-3 text-[14px] leading-relaxed text-[#6F7472]">
-            Your identity is approved. Employer details, salary day, wallets and split rules are built
-            in Phase 3.
-          </p>
-          <Link
-            to="/dashboard"
-            className="mt-8 flex h-[50px] items-center justify-center rounded-xl bg-[#33A7F5] text-[14px] font-semibold text-white hover:bg-[#1E9AE8]"
-          >
-            Go to Dashboard
           </Link>
         </div>
       </div>

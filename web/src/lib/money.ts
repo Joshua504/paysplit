@@ -51,3 +51,15 @@ export function formatBps(bps: number): string {
   const pct = bps / 100
   return `${Number.isInteger(pct) ? pct : pct.toFixed(1)}%`
 }
+
+
+const nairaWhole = new Intl.NumberFormat('en-NG', {
+  style: 'currency',
+  currency: 'NGN',
+  maximumFractionDigits: 0,
+})
+
+/** Format integer kobo as whole naira, e.g. 85000000 -> "₦850,000". */
+export function formatNairaWhole(kobo: number): string {
+  return nairaWhole.format(kobo / 100)
+}
