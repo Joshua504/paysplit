@@ -290,18 +290,20 @@ function MoveDialog({
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  // One key per dialog session so retries cannot double-move money.
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
 
   const mutation = useMutation({
     mutationFn: async () => {
       const kobo = parseNairaToKobo(amount)
       if (!kobo || kobo <= 0) throw new Error('Enter an amount greater than zero.')
       if (kobo > wallet.balance) throw new Error('You cannot move more than the wallet balance.')
-      const key = crypto.randomUUID()
-      return moveWalletToSalary(wallet.id, kobo, key)
+      return moveWalletToSalary(wallet.id, kobo, idempotencyKey)
     },
     onSuccess: (result) => {
       setSuccess(`Moved ${formatNairaWhole(result.moved)} back to your salary account.`)
       setAmount('')
+      setIdempotencyKey(crypto.randomUUID())
       onMoved()
     },
     onError: (err) =>

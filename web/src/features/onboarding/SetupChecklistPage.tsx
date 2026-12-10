@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react'
 import { TopNav } from '@/features/dashboard/TopNav'
+import { useMe } from '@/features/auth/useSession'
 import { ApiError } from '@/lib/api'
 import { koboToPlain, parseNairaToKobo } from '@/lib/money'
 import { cn } from '@/lib/cn'
@@ -47,6 +48,7 @@ type StepIndex = number
 
 export function SetupChecklistPage() {
   const queryClient = useQueryClient()
+  const { data: user } = useMe()
   const [step, setStep] = useState<StepIndex>(0)
   const [notice, setNotice] = useState('')
 
@@ -92,7 +94,7 @@ export function SetupChecklistPage() {
         <div aria-hidden="true" className="pointer-events-none select-none blur-[2px]">
           <div className="h-[342px] bg-gradient-to-b from-[#000000] to-[#121212] px-9 pt-[96px]">
             <p className="font-display text-[38px] leading-tight text-white">
-              Good Afternoon, {income ? 'there' : 'Paul'}!
+              Good Afternoon, {user?.first_name ?? 'there'}!
             </p>
             <p className="mt-2 text-[16px] text-[#C1C1C1]">
               {new Date().toLocaleDateString('en-NG', { weekday: 'long', month: 'long', day: 'numeric' })}
