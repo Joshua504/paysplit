@@ -65,6 +65,8 @@ func normalizeName(value string) (string, bool) {
 
 var phonePattern = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
 
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
 // normalizePhone converts Nigerian local formats to E.164.
 func normalizePhone(value string) (string, bool) {
 	value = strings.TrimSpace(value)
@@ -94,6 +96,17 @@ func normalizePhone(value string) (string, bool) {
 		return "", false
 	}
 	return digits, true
+}
+
+func isUUID(value string) bool {
+	return uuidPattern.MatchString(value)
+}
+
+func maskAccountNumber(accountNumber string) string {
+	if len(accountNumber) <= 4 {
+		return "****"
+	}
+	return "****" + accountNumber[len(accountNumber)-4:]
 }
 
 func requestID(r *http.Request) string {

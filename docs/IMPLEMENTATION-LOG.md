@@ -417,3 +417,20 @@ SendPulse was added as another transactional provider, preferred over Mailgun an
 - **`api/cmd/providercheck/`** — verifies the token and that `SENDPULSE_FROM_EMAIL` is a verified sender, then optionally sends a test.
 
 SendPulse requires the from address to be verified in the SendPulse dashboard before sending.
+
+
+---
+
+## 15. Phase 3 backend
+
+- **`api/internal/split/engine.go`** — pure allocation engine: priority order, older-first ties, basis-point percentages rounding down from the original amount, skip-on-insufficient and no-over-allocation.
+- **`api/internal/split/engine_test.go`** — priority, ties, rounding, skips, later-rules-still-run and exact-amount cases.
+- **`api/internal/ledger/service.go`** — balanced transaction posting with idempotency keys, entry validation, liability/asset balance sign, and account bootstrap for salary, pending payouts and wallets.
+- **`api/internal/ledger/service_test.go`** — entry invariant and balance-sign tests.
+- **`api/internal/httpapi/wallets.go`** — wallet CRUD, soft delete with balance/rule guards, and the approved-KYC + Idempotency-Key wallet→salary move.
+- **`api/internal/httpapi/beneficiaries.go`** — beneficiary CRUD, masked account numbers, Monnify bank list and account-name lookup.
+- **`api/internal/httpapi/rules.go`** — draft rule CRUD, destination validation, value validation (kobo / basis points) and activate/pause transitions.
+- **`api/internal/httpapi/salary.go`** — Monnify reserved-account provisioning (strips BVN/NIN from the stored payload) and salary-day save.
+- **`docs/PHASE-3.md`** — evidence and endpoint map.
+
+No migration was required; the Phase 1 schema already covered every table.

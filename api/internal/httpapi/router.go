@@ -86,6 +86,45 @@ func New(cfg *config.Config, log *slog.Logger, db *pgxpool.Pool) http.Handler {
 				r.Get("/kyc/status", s.kycStatus)
 				r.Post("/kyc/identity", s.submitIdentity)
 				r.Post("/kyc/liveness", s.submitLiveness)
+
+				r.Get("/banks", s.listBanks)
+				r.Get("/salary-account", s.getSalaryAccount)
+				r.With(s.requireApprovedKYC).Post("/salary-account", s.provisionSalaryAccount)
+				r.With(s.requireApprovedKYC).Patch("/salary-account/salary-day", s.updateSalaryDay)
+
+				r.Route("/wallets", func(r chi.Router) {
+					r.Get("/", s.listWallets)
+					r.Post("/", s.createWallet)
+					r.Route("/{id}", func(r chi.Router) {
+						r.Get("/", s.getWallet)
+						r.Patch("/", s.updateWallet)
+						r.Delete("/", s.deleteWallet)
+						r.With(s.requireApprovedKYC).Post("/move", s.moveWalletToSalary)
+					})
+				})
+
+				r.Route("/beneficiaries", func(r chi.Router) {
+					r.Get("/", s.listBeneficiaries)
+					r.Post("/", s.createBeneficiary)
+					r.Post("/lookup", s.lookupBeneficiary)
+					r.Route("/{id}", func(r chi.Router) {
+						r.Get("/", s.getBeneficiary)
+						r.Patch("/", s.updateBeneficiary)
+						r.Delete("/", s.deleteBeneficiary)
+					})
+				})
+
+				r.Route("/rules", func(r chi.Router) {
+					r.Get("/", s.listRules)
+					r.Post("/", s.createRule)
+					r.Route("/{id}", func(r chi.Router) {
+						r.Get("/", s.getRule)
+						r.Patch("/", s.updateRule)
+						r.Delete("/", s.deleteRule)
+						r.Post("/activate", s.activateRule)
+						r.Post("/pause", s.pauseRule)
+					})
+				})
 			})
 		})
 	})
