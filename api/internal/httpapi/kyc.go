@@ -131,24 +131,30 @@ func (s *Server) submitIdentity(w http.ResponseWriter, r *http.Request) {
 	var result *dojah.IdentityResult
 	var err error
 	if method == "bvn" {
-		result, err = s.dojah.ValidateBVN(ctx, dojah.BVNRequest{
-			BVN:       identifier,
-			FirstName: user.FirstName,
-			LastName:  user.LastName,
-		})
+		req := dojah.BVNRequest{BVN: identifier}
+		if s.cfg.IsProduction() {
+			req.FirstName = user.FirstName
+			req.LastName = user.LastName
+		}
+		result, err = s.dojah.ValidateBVN(ctx, req)
 	} else {
-		result, err = s.dojah.LookupNIN(ctx, dojah.NINRequest{
-			NIN:       identifier,
-			FirstName: user.FirstName,
-			LastName:  user.LastName,
-		})
+		req := dojah.NINRequest{NIN: identifier}
+		if s.cfg.IsProduction() {
+			req.FirstName = user.FirstName
+			req.LastName = user.LastName
+		}
+		result, err = s.dojah.LookupNIN(ctx, req)
 	}
 	if err != nil {
 		var apiErr *dojah.APIError
 		if errors.As(err, &apiErr) {
 			switch apiErr.StatusCode {
 			case http.StatusBadRequest, http.StatusNotFound:
-				Error(w, r, http.StatusUnprocessableEntity, "invalid_identifier", "That BVN or NIN could not be verified.", nil)
+				message := "That BVN or NIN could not be verified."
+				if !s.cfg.IsProduction() {
+					message += " In the sandbox use BVN 22222222222 or NIN 70123456789."
+				}
+				Error(w, r, http.StatusUnprocessableEntity, "invalid_identifier", message, nil)
 				return
 			case http.StatusPaymentRequired:
 				s.log.Error("dojah wallet balance is insufficient", "error", err)
