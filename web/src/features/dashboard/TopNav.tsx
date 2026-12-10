@@ -36,7 +36,7 @@ export function TopNav({ mode = 'app', active = 'Dashboard' }: { mode?: 'app' | 
         ]
       : [
           { label: 'Transactions', to: '/transactions' },
-          { label: 'Destination', to: '/beneficiaries' },
+          { label: 'Destination', to: '/wallets' },
           { label: 'Split Rules', to: '/rules' },
         ]
 

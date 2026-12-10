@@ -1,8 +1,8 @@
-# Phase 3 report — Money core (backend)
+# Phase 3 report — Money core
 
 10 December 2026
 
-The Phase 3 backend is complete. Frontend work is intentionally not started yet.
+Phase 3 is complete across the API and the web app: salary-account setup, wallets, beneficiaries, wallet detail/move and the account-setup wizard.
 
 ## Checklist outcomes (backend)
 
@@ -22,7 +22,9 @@ The Phase 3 backend is complete. Frontend work is intentionally not started yet.
 | `POST /salary-account` | Reserve the Monnify virtual account | approved KYC |
 | `PATCH /salary-account/salary-day` | Save salary day 1–31 | approved KYC |
 | `GET /banks` | Monnify bank list | auth |
-| `GET/POST /wallets`, `GET/PATCH/DELETE /wallets/{id}` | Wallet CRUD | auth |
+| `GET /wallets/{id}/activity` | Wallet ledger activity | auth |
+| `GET/PUT /income-profile` | Salary/business details collected during setup | auth |
+| `GET/POST /wallets`, `GET/PATCH/DELETE /wallets/{id}` | Wallet CRUD, including accent colour | auth |
 | `POST /wallets/{id}/move` | Move wallet balance back to salary (ledger-only) | approved KYC + `Idempotency-Key` |
 | `GET/POST /beneficiaries`, `GET/PATCH/DELETE /beneficiaries/{id}` | Beneficiary CRUD | auth |
 | `POST /beneficiaries/lookup` | Resolve account name via Monnify | auth |
@@ -58,6 +60,14 @@ POST /wallets/{id}/move                 409  insufficient_funds (expected; fundi
 
 `go test ./...` passes, including the split-engine and ledger suites.
 
-## Next (when frontend begins)
+## Frontend (web app)
 
-Wallet and beneficiary screens (Phase 3 UI), wired to these endpoints, then the rule-builder and Run Now screens are Phase 4.
+- `/wallets` and `/beneficiaries` share the **Destinations** screen: wallet cards with accent colours, wallet activity, beneficiary table with search/filter and masked account numbers.
+- `Create New Wallet` and `Add Recipient/Beneficiary` dialogs sit over the dimmed Destinations page; account names are resolved through `POST /beneficiaries/lookup`.
+- `/wallets/:id` shows metrics, target progress, linked rule, wallet activity, edit/delete and **Move to salary** with an idempotency key.
+- `/onboarding/setup` is a 5-step wizard (income source, payment method, first wallet, first beneficiary, first split rule) that writes through the Phase 3 endpoints and finishes with a success state.
+- The app shell uses the top navigation from the Web App design; the old sidebar shell remains only for Phase 4–6 placeholders.
+
+## Next
+
+Phase 4: the rule builder, split runs and Run Now screens, then Phase 5 transactions.
