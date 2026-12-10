@@ -98,7 +98,7 @@ Browser end-to-end (Playwright, 430 × 900):
 
 ## Blockers and follow-ups
 
-- **Email provider.** SendPulse, Mailgun and Brevo adapters exist with priority SendPulse → Mailgun → Brevo. Add the credentials for whichever account you want to use, plus a verified sender/domain. Until a provider is active, OTPs/reset links remain available in the development log. Brevo is currently blocked by account activation (`403 SMTP account is not yet activated`).
+- **Email provider.** Resolved with SendPulse. A test email and a live OTP were accepted and delivered; the API uses SendPulse (priority SendPulse → Mailgun → Brevo). Brevo remains blocked by account activation and is kept only as a fallback. For production, verify a branded sender or domain in SendPulse.
 - **Camera access** requires HTTPS outside localhost. The upload fallback keeps the flow usable.
 - **Dojah production credits** and a live API key/base URL are needed for go-live; sandbox BVN/NIN/liveness all work.
 - **Sentry DSN** is still empty; errors currently go to structured logs.

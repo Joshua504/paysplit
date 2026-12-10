@@ -161,7 +161,7 @@ Verified on 9 December 2026 against the configured sandbox:
 | Monnify webhook signature | Pass (published HMAC-SHA512 vector) |
 | Brevo API key | Valid, but transactional sending is blocked pending Brevo account activation |
 | Mailgun | Adapter built; add credentials to test |
-| SendPulse | Adapter built; add credentials and a verified sender to test |
+| SendPulse | Pass: sender verified, test email and OTP accepted |
 | Webhook store + duplicate handling | Pass (local simulated events, duplicate detected) |
 | Dojah KYC | Pass: app id/public key present; sandbox BVN matched and NIN lookup returned a record |
 
@@ -170,10 +170,7 @@ Actions needed before the Phase 1 exit check can pass in full:
 1. **Monnify disbursements.** Enable *Disbursements to third party accounts* in Settings → Preferences. Then email `integration-support@monnify.com` to (a) waive payout MFA/OTP for automated transfers and (b) whitelist the server's static IP. Set `MONNIFY_WALLET_ACCOUNT` to the funding wallet.
 2. **Webhook delivery.** Configure the Monnify sandbox webhook URL to `https://<api-host>/api/v1/webhooks/monnify` and run a simulator payment. The local receiver and dedupe path are already proven with signed/simulated payloads.
 3. **Sentry, Render, Vercel.** Create the projects and add `SENTRY_DSN`; deployment is Phase 7.
-4. **Email provider (choose one).** Provider priority is SendPulse → Mailgun → Brevo.
-   - **SendPulse:** add `SENDPULSE_CLIENT_ID`, `SENDPULSE_CLIENT_SECRET`, `SENDPULSE_FROM_EMAIL` and optionally `SENDPULSE_FROM_NAME`; the from address must be verified under SendPulse SMTP senders.
-   - **Mailgun:** add `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, the correct `MAILGUN_BASE_URL` (US or EU) and optionally `MAILGUN_FROM`. Sandbox domains only send to authorised recipients; custom domains need DNS verification.
-   - **Brevo:** kept as a fallback but currently blocked by account activation.
+4. **Email provider.** SendPulse is configured and working; OTP and reset emails are accepted and delivered. For a branded sender later, verify a custom domain or sender in SendPulse and update `SENDPULSE_FROM_EMAIL`. Mailgun and Brevo remain as fallbacks.
 
 The liveness step is built as a camera capture that sends a selfie to Dojah’s liveness endpoint and is confirmed server-side. Real email delivery still needs the Brevo sender verified; development logs verification codes for local testing.
 
