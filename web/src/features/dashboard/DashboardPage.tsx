@@ -93,7 +93,10 @@ const walletRows: {
   },
 ]
 
-export function DashboardPage({ navMode = 'app' }: { navMode?: 'app' | 'kyc' } = {}) {
+export function DashboardPage({
+  navMode = 'app',
+  hideSetupChecklist = false,
+}: { navMode?: 'app' | 'kyc'; hideSetupChecklist?: boolean } = {}) {
   const { data: user } = useMe()
   const now = new Date()
   const hour = now.getHours()
@@ -358,7 +361,7 @@ export function DashboardPage({ navMode = 'app' }: { navMode?: 'app' | 'kyc' } =
             </div>
 
             <div className="flex flex-col gap-5">
-              <SetupChecklistCard />
+              {!hideSetupChecklist && <SetupChecklistCard />}
               <PartitionCard />
               <WalletsCard />
             </div>

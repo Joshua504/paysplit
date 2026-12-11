@@ -90,7 +90,7 @@ export function SetupChecklistPage() {
   return (
     <div className="relative min-h-dvh bg-[#FBFDFF]">
       <div aria-hidden="true" inert className="pointer-events-none select-none">
-        <DashboardPage navMode="kyc" />
+        <DashboardPage navMode="kyc" hideSetupChecklist />
       </div>
 
       <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40">
