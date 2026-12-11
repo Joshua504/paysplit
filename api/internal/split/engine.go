@@ -51,8 +51,15 @@ type Plan struct {
 // and later rules still run. Percentages use the original amount and round
 // down, so the total never exceeds amount.
 func Allocate(amount int64, rules []Rule) Plan {
-	if amount <= 0 {
-		return Plan{Items: []Item{}}
+	return AllocateWithAvailable(amount, amount, rules)
+}
+
+// AllocateWithAvailable is Allocate with a separate spending limit. Percentages
+// still use the original salary, while only available kobo can be allocated.
+// This covers a salary that has already been partly split.
+func AllocateWithAvailable(original, available int64, rules []Rule) Plan {
+	if original <= 0 || available <= 0 {
+		return Plan{Items: []Item{}, Remaining: available}
 	}
 
 	sorted := append([]Rule(nil), rules...)
@@ -66,10 +73,10 @@ func Allocate(amount int64, rules []Rule) Plan {
 		return sorted[i].ID < sorted[j].ID
 	})
 
-	available := amount
+	remaining := available
 	items := make([]Item, 0, len(sorted))
 	for _, rule := range sorted {
-		requested := requestedAmount(amount, rule)
+		requested := requestedAmount(original, rule)
 		if requested <= 0 {
 			continue
 		}
@@ -82,10 +89,10 @@ func Allocate(amount int64, rules []Rule) Plan {
 			Requested: requested,
 		}
 
-		if requested <= available {
+		if requested <= remaining {
 			item.Allocated = requested
 			item.Status = StatusSucceeded
-			available -= requested
+			remaining -= requested
 		} else {
 			item.Status = StatusSkipped
 			item.Reason = "insufficient funds"
@@ -93,7 +100,7 @@ func Allocate(amount int64, rules []Rule) Plan {
 		items = append(items, item)
 	}
 
-	return Plan{Items: items, Allocated: amount - available, Remaining: available}
+	return Plan{Items: items, Allocated: available - remaining, Remaining: remaining}
 }
 
 // requestedAmount returns how much a rule wants from the original amount.

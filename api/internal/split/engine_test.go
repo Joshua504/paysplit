@@ -125,3 +125,23 @@ func TestFixedExactAmount(t *testing.T) {
 		t.Fatalf("plan = %+v", plan)
 	}
 }
+
+func TestAllocateWithAvailableUsesOriginalForPercentage(t *testing.T) {
+	rules := []Rule{
+		{ID: "a", Priority: 1, Method: MethodPercentage, Value: 5000},
+		{ID: "b", Priority: 2, Method: MethodFixed, Value: 20_000},
+	}
+	plan := AllocateWithAvailable(100_000, 60_000, rules)
+	if len(plan.Items) != 2 {
+		t.Fatalf("items = %d, want 2", len(plan.Items))
+	}
+	if plan.Items[0].Requested != 50_000 || plan.Items[0].Allocated != 50_000 {
+		t.Fatalf("percentage item = %+v", plan.Items[0])
+	}
+	if plan.Items[1].Status != StatusSkipped {
+		t.Fatalf("fixed item status = %q, want skipped", plan.Items[1].Status)
+	}
+	if plan.Allocated != 50_000 {
+		t.Fatalf("allocated = %d, want 50000", plan.Allocated)
+	}
+}

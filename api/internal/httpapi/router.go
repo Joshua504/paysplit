@@ -27,9 +27,16 @@ type Server struct {
 	mailer         *mail.Mailer
 	limiter        *ratelimit.Limiter
 	allowedOrigins []string
+	router         http.Handler
 }
 
 func New(cfg *config.Config, log *slog.Logger, db *pgxpool.Pool) http.Handler {
+	return NewServer(cfg, log, db)
+}
+
+// NewServer returns the HTTP server so main can start the webhook and transfer
+// worker alongside it.
+func NewServer(cfg *config.Config, log *slog.Logger, db *pgxpool.Pool) *Server {
 	allowedOrigins := []string{cfg.WebOrigin, cfg.AppURL, "http://localhost:5173"}
 	if !cfg.IsProduction() {
 		allowedOrigins = append(allowedOrigins, "http://127.0.0.1:5173")
@@ -128,6 +135,15 @@ func New(cfg *config.Config, log *slog.Logger, db *pgxpool.Pool) http.Handler {
 						r.Post("/pause", s.pauseRule)
 					})
 				})
+
+				r.Get("/salary-payments", s.listSalaryPayments)
+
+				r.Route("/split-runs", func(r chi.Router) {
+					r.Get("/", s.listSplitRuns)
+					r.Get("/preview", s.previewSplitRun)
+					r.With(s.requireApprovedKYC).Post("/", s.createSplitRun)
+					r.Get("/{id}", s.getSplitRun)
+				})
 			})
 		})
 	})
@@ -138,7 +154,12 @@ func New(cfg *config.Config, log *slog.Logger, db *pgxpool.Pool) http.Handler {
 	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 		Error(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed.", nil)
 	})
-	return r
+	s.router = r
+	return s
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.router.ServeHTTP(w, r)
 }
 
 func (s *Server) root(w http.ResponseWriter, r *http.Request) {

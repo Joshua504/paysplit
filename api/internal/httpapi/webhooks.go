@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5"
@@ -96,6 +98,16 @@ func (s *Server) receiveMonnifyWebhook(w http.ResponseWriter, r *http.Request) {
 		Error(w, r, http.StatusInternalServerError, "webhook_store_failed", "Could not store the webhook.", nil)
 		return
 	}
+
+	// Process in the background so a slow provider call never delays the 200.
+	// The worker loop is the retry path if this goroutine or the process dies.
+	go func(eventID string) {
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		defer cancel()
+		if err := s.processAndMarkWebhook(ctx, eventID); err != nil {
+			s.log.Error("process webhook failed", "event_id", eventID, "error", err)
+		}
+	}(id)
 
 	JSON(w, r, http.StatusOK, map[string]any{"received": true, "duplicate": false})
 }

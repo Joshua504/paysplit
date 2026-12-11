@@ -53,9 +53,12 @@ func main() {
 	}
 	defer pool.Close()
 
+	api := httpapi.NewServer(cfg, log, pool)
+	go api.StartJobs(ctx)
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.APIPort,
-		Handler:           httpapi.New(cfg, log, pool),
+		Handler:           api,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
