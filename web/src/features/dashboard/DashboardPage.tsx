@@ -93,7 +93,7 @@ const walletRows: {
   },
 ]
 
-export function DashboardPage() {
+export function DashboardPage({ navMode = 'app' }: { navMode?: 'app' | 'kyc' } = {}) {
   const { data: user } = useMe()
   const now = new Date()
   const hour = now.getHours()
@@ -141,7 +141,7 @@ export function DashboardPage() {
 
   return (
     <div className="min-h-dvh bg-ps-bg font-sans text-ps-ink">
-      <TopNav />
+      <TopNav mode={navMode} />
 
       {user && user.kyc_status !== 'approved' && (
         <div className="mx-auto w-full max-w-[1440px] px-5 pt-4">
