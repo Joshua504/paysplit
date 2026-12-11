@@ -17,7 +17,7 @@ a background worker. The web app screens for rules and Run Now come next.
 | Rule endpoints: create, edit, activate, pause, delete | Done | Delivered in Phase 3 and reused by the Run Now preview. |
 | Run Now preview and confirmation | Done | `GET /split-runs/preview` recalculates from active rules and the salary balance; `POST /split-runs` creates the run idempotently. |
 | Wallet-to-salary movement | Done | Delivered in Phase 3. |
-| Rule builder and Run Now screens | Next | Phase 4 frontend. |
+| Rule builder and Run Now screens | Done | `/rules` and `/splits`. |
 
 ## API added
 
@@ -82,8 +82,22 @@ The transfer worker needs `MONNIFY_WALLET_ACCOUNT` (the Monnify wallet that pays
 out) before it can initiate live transfers. Without it, transfers stay `queued`
 with a clear `last_error` and no attempts are burned.
 
+## Frontend
+
+- `/rules` now shows the Split Rules design: monthly salary baseline, total
+  allocated, spend remainder, a segmented allocation bar with a legend, and the
+  full rules table with search and status filters.
+- The create/edit rule modal covers name, priority, destination type, wallet or
+  beneficiary, percentage or fixed amount, a live "about ₦x per salary" hint and
+  an activate-now toggle. Rows can be activated, paused, edited or deleted.
+- `/splits` lists run history and the salary payments that still need a run.
+  **Run now** fetches the preview, shows requested versus allocated per rule
+  (including skipped rules) and confirms the run; the result opens the run
+  detail with every item and transfer status.
+- Both screens read the Phase 4 API and refresh wallet, salary payment and run
+  queries after a mutation.
+
 ## Next
 
-Phase 4 frontend: the rule builder (destination, fixed/percentage, priority,
-activate/pause) and the Run Now screen (salary picker, preview, confirm, result),
-then Phase 5 records.
+Phase 5: records — dashboard totals, split history detail, transaction search,
+receipts and CSV/PDF statements.

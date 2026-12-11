@@ -221,3 +221,128 @@ export function createRule(input: {
 export function activateRule(id: string) {
   return apiFetch<{ rule: Rule }>(`/rules/${id}/activate`, { method: 'POST' })
 }
+
+export function updateRule(
+  id: string,
+  input: { name?: string; method?: 'fixed' | 'percentage'; value?: number; priority?: number },
+) {
+  return apiFetch<{ rule: Rule }>(`/rules/${id}`, { method: 'PATCH', body: input })
+}
+
+export function pauseRule(id: string) {
+  return apiFetch<{ rule: Rule }>(`/rules/${id}/pause`, { method: 'POST' })
+}
+
+export function deleteRule(id: string) {
+  return apiFetch<void>(`/rules/${id}`, { method: 'DELETE' })
+}
+
+export type SalaryPayment = {
+  id: string
+  provider_reference: string
+  amount: number
+  paid_at: string
+  sender_name: string | null
+  sender_bank: string | null
+  narration: string | null
+  account_number: string | null
+  created_at: string
+  run: {
+    id: string
+    status: 'pending' | 'successful' | 'partially_completed' | 'failed'
+    requested_total: number
+    allocated_total: number
+    completed_at: string | null
+  } | null
+}
+
+export type Transfer = {
+  id: string
+  reference: string
+  status: 'queued' | 'processing' | 'successful' | 'failed' | 'reversed'
+  provider_reference: string | null
+  amount: number
+  bank_code: string
+  account_number: string
+  account_name: string
+  narration: string | null
+  attempts: number
+  last_error: string | null
+  completed_at: string | null
+}
+
+export type RunItem = {
+  id: string
+  rule_id: string | null
+  destination_type: 'wallet' | 'beneficiary'
+  wallet_id: string | null
+  beneficiary_id: string | null
+  destination_name: string
+  method: 'fixed' | 'percentage'
+  value: number
+  priority: number
+  requested_amount: number
+  actual_amount: number
+  status: 'pending' | 'succeeded' | 'skipped' | 'failed'
+  reason: string | null
+  transfer: Transfer | null
+}
+
+export type SplitRun = {
+  id: string
+  salary_payment: SalaryPayment
+  trigger: 'automatic' | 'manual'
+  status: 'pending' | 'successful' | 'partially_completed' | 'failed'
+  requested_total: number
+  allocated_total: number
+  created_at: string
+  completed_at: string | null
+  items: RunItem[]
+  counts: Record<string, number>
+}
+
+export type RunPreview = {
+  salary_payment_id: string
+  amount: number
+  paid_at: string
+  provider_reference: string
+  run: SplitRun | null
+  items: {
+    rule_id: string
+    destination_type: 'wallet' | 'beneficiary'
+    destination_name: string
+    method: 'fixed' | 'percentage'
+    value: number
+    priority: number
+    requested: number
+    allocated: number
+    status: 'succeeded' | 'skipped'
+    reason: string
+  }[]
+  allocated: number
+  remaining: number
+}
+
+export function listSalaryPayments() {
+  return apiFetch<{ salary_payments: SalaryPayment[] }>('/salary-payments')
+}
+
+export function listSplitRuns() {
+  return apiFetch<{ split_runs: SplitRun[] }>('/split-runs')
+}
+
+export function getSplitRun(id: string) {
+  return apiFetch<{ split_run: SplitRun }>(`/split-runs/${id}`)
+}
+
+export function previewSplitRun(salaryPaymentId: string) {
+  return apiFetch<RunPreview>(`/split-runs/preview?salary_payment_id=${encodeURIComponent(salaryPaymentId)}`)
+}
+
+export function createSplitRun(salaryPaymentId: string) {
+  return apiFetch<{ split_run: SplitRun }>('/split-runs', {
+    method: 'POST',
+    body: { salary_payment_id: salaryPaymentId },
+    idempotencyKey: `run-${salaryPaymentId}`,
+  })
+}

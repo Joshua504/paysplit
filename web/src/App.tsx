@@ -2,9 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import {
   ArrowLeftRight,
-  Layers,
   Settings,
-  SlidersHorizontal,
 } from 'lucide-react'
 import { AppShell } from '@/components/app/AppShell'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
@@ -27,6 +25,8 @@ import { LivenessPage } from '@/features/onboarding/LivenessPage'
 import { KYCCompletePage } from '@/features/onboarding/KYCCompletePage'
 import { DestinationsPage } from '@/features/destinations/DestinationsPage'
 import { WalletDetailPage } from '@/features/destinations/WalletDetailPage'
+import { RulesPage } from '@/features/rules/RulesPage'
+import { SplitsPage } from '@/features/splits/SplitsPage'
 import { SetupChecklistPage } from '@/features/onboarding/SetupChecklistPage'
 
 const queryClient = new QueryClient({
@@ -72,44 +72,14 @@ export default function App() {
               <Route path="/wallets" element={<DestinationsPage tab="wallets" />} />
               <Route path="/wallets/:id" element={<WalletDetailPage />} />
               <Route path="/beneficiaries" element={<DestinationsPage tab="beneficiaries" />} />
+              <Route path="/rules" element={<RulesPage />} />
+              <Route path="/splits" element={<SplitsPage />} />
 
               <Route element={<AppShell />}>
 
 
-              <Route
-                path="/rules"
-                element={
-                  <ComingSoonPage
-                    title="Rules"
-                    description="One destination, one amount, one priority. Rules decide where each salary goes."
-                    phase="Phase 4"
-                    icon={<SlidersHorizontal />}
-                    bullets={[
-                      'Fixed amounts or percentages of the original salary',
-                      'Priority 1 to 10 with older rules first on ties',
-                      'Review before activation, then pause or resume',
-                      'A preview of the exact split before it runs',
-                    ]}
-                  />
-                }
-              />
-              <Route
-                path="/splits"
-                element={
-                  <ComingSoonPage
-                    title="Splits"
-                    description="Every salary run, with the requested and actual amount for each rule."
-                    phase="Phase 4"
-                    icon={<Layers />}
-                    bullets={[
-                      'Automatic split when a salary is confirmed',
-                      'Run Now with a fresh preview and confirmation',
-                      'Skip reasons when funds are short',
-                      'Status: successful, partially completed or failed',
-                    ]}
-                  />
-                }
-              />
+
+
               <Route
                 path="/transactions"
                 element={
