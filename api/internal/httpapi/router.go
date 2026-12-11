@@ -144,6 +144,11 @@ func NewServer(cfg *config.Config, log *slog.Logger, db *pgxpool.Pool) *Server {
 					r.With(s.requireApprovedKYC).Post("/", s.createSplitRun)
 					r.Get("/{id}", s.getSplitRun)
 				})
+
+				r.Route("/transfers/{id}", func(r chi.Router) {
+					r.With(s.requireApprovedKYC).Post("/authorize", s.authorizeTransfer)
+					r.With(s.requireApprovedKYC).Post("/resend-otp", s.resendTransferOTP)
+				})
 			})
 		})
 	})

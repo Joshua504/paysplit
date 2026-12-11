@@ -7,10 +7,13 @@ import { ApiError } from '@/lib/api'
 import { formatNairaWhole } from '@/lib/money'
 import { cn } from '@/lib/cn'
 import {
+  authorizeTransfer,
   createSplitRun,
+  getSplitRun,
   listSalaryPayments,
   listSplitRuns,
   previewSplitRun,
+  resendTransferOtp,
   type RunItem,
   type SalaryPayment,
   type SplitRun,
@@ -318,6 +321,21 @@ function RunNowDialog({
 }
 
 function RunDetailDialog({ run, onClose }: { run: SplitRun; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const runQuery = useQuery({
+    queryKey: ['split-run', run.id],
+    queryFn: async () => (await getSplitRun(run.id)).split_run,
+    initialData: run,
+  })
+  const current = runQuery.data ?? run
+
+  const changed = () => {
+    queryClient.invalidateQueries({ queryKey: ['split-run', run.id] })
+    queryClient.invalidateQueries({ queryKey: ['split-runs'] })
+    queryClient.invalidateQueries({ queryKey: ['salary-payments'] })
+    queryClient.invalidateQueries({ queryKey: ['wallets'] })
+  }
+
   return (
     <DestinationDialog
       open
@@ -334,21 +352,21 @@ function RunDetailDialog({ run, onClose }: { run: SplitRun; onClose: () => void 
           <div>
             <p className="text-[12px] text-[#6F7472]">Salary</p>
             <p className="text-[20px] font-semibold text-[#171918]">
-              {formatNairaWhole(run.salary_payment.amount)}
+              {formatNairaWhole(current.salary_payment.amount)}
             </p>
-            <p className="text-[11px] text-[#6F7472]">{formatDateTime(run.salary_payment.paid_at)}</p>
+            <p className="text-[11px] text-[#6F7472]">{formatDateTime(current.salary_payment.paid_at)}</p>
           </div>
           <div className="text-right">
-            <RunStatus status={run.status} />
+            <RunStatus status={current.status} />
             <p className="mt-2 text-[12px] text-[#6F7472]">
-              Allocated {formatNairaWhole(run.allocated_total)} of {formatNairaWhole(run.salary_payment.amount)}
+              Allocated {formatNairaWhole(current.allocated_total)} of {formatNairaWhole(current.salary_payment.amount)}
             </p>
           </div>
         </div>
 
         <div className="space-y-2.5">
-          {run.items.map((item) => (
-            <RunItemRow key={item.id} item={item} />
+          {current.items.map((item) => (
+            <RunItemRow key={item.id} item={item} onChanged={changed} />
           ))}
         </div>
       </div>
@@ -356,7 +374,31 @@ function RunDetailDialog({ run, onClose }: { run: SplitRun; onClose: () => void 
   )
 }
 
-function RunItemRow({ item }: { item: RunItem }) {
+function RunItemRow({ item, onChanged }: { item: RunItem; onChanged: () => void }) {
+  const [otpOpen, setOtpOpen] = useState(false)
+  const [otp, setOtp] = useState('')
+  const [error, setError] = useState('')
+  const [resent, setResent] = useState(false)
+
+  const authorize = useMutation({
+    mutationFn: () => authorizeTransfer(item.transfer!.id, otp),
+    onSuccess: () => {
+      setOtpOpen(false)
+      setOtp('')
+      onChanged()
+    },
+    onError: (err) =>
+      setError(err instanceof ApiError ? (Object.values(err.fields ?? {})[0] ?? err.message) : (err as Error).message),
+  })
+  const resend = useMutation({
+    mutationFn: () => resendTransferOtp(item.transfer!.id),
+    onSuccess: () => setResent(true),
+    onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not resend the code.'),
+  })
+
+  const needsOtp =
+    item.transfer?.status === 'processing' && (item.transfer.last_error ?? '').toLowerCase().includes('otp')
+
   return (
     <div className="rounded-[12px] border border-[#EAECF0] p-3.5">
       <div className="flex items-start justify-between gap-3">
@@ -373,12 +415,72 @@ function RunItemRow({ item }: { item: RunItem }) {
       </div>
       {item.reason && <p className="mt-2 text-[11px] text-[#C94830]">{item.reason}</p>}
       {item.transfer && (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F9F9F9] px-2.5 py-2 text-[11px] text-[#6F7472]">
-          <span className="truncate">Transfer · {item.transfer.reference}</span>
-          <span className="flex items-center gap-1.5">
-            <TransferStatus status={item.transfer.status} />
-            {item.transfer.last_error && <span className="max-w-[180px] truncate">{item.transfer.last_error}</span>}
-          </span>
+        <div className="mt-2 rounded-lg bg-[#F9F9F9] px-2.5 py-2 text-[11px] text-[#6F7472]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="truncate">Transfer · {item.transfer.reference}</span>
+            <span className="flex items-center gap-1.5">
+              <TransferStatus status={item.transfer.status} />
+              {item.transfer.last_error && <span className="max-w-[180px] truncate">{item.transfer.last_error}</span>}
+            </span>
+          </div>
+
+          {needsOtp && (
+            <div className="mt-2 border-t border-[#EAECF0] pt-2">
+              {!otpOpen ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[#8A5A00]">Monnify needs an OTP to finish this payout.</span>
+                  <button
+                    type="button"
+                    onClick={() => setOtpOpen(true)}
+                    className="font-semibold text-[#33A7F5] hover:underline"
+                  >
+                    Authorize payout
+                  </button>
+                </div>
+              ) : (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    setError('')
+                    authorize.mutate()
+                  }}
+                  className="space-y-2"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      value={otp}
+                      onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 8))}
+                      inputMode="numeric"
+                      placeholder="Enter OTP"
+                      aria-label="Monnify OTP"
+                      className="h-9 w-32 rounded-lg border border-[#D0D5DD] bg-white px-3 text-[13px] text-[#171918] outline-none focus:border-[#33A7F5]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={authorize.isPending || otp.length < 4}
+                      className="h-9 rounded-lg bg-[#33A7F5] px-3 text-[12px] font-medium text-white hover:bg-[#1E9AE8] disabled:opacity-50"
+                    >
+                      {authorize.isPending ? 'Authorizing…' : 'Authorize'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError('')
+                        setResent(false)
+                        resend.mutate()
+                      }}
+                      disabled={resend.isPending}
+                      className="text-[11px] font-medium text-[#33A7F5] hover:underline disabled:opacity-50"
+                    >
+                      {resend.isPending ? 'Sending…' : 'Resend code'}
+                    </button>
+                  </div>
+                  {resent && <p className="text-[#0F7A22]">A new code was sent to the Monnify account email.</p>}
+                  {error && <p className="text-[#C94830]">{error}</p>}
+                </form>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

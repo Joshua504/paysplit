@@ -346,3 +346,14 @@ export function createSplitRun(salaryPaymentId: string) {
     idempotencyKey: `run-${salaryPaymentId}`,
   })
 }
+
+export function authorizeTransfer(id: string, otp: string) {
+  return apiFetch<{ split_run: SplitRun }>(`/transfers/${id}/authorize`, {
+    method: 'POST',
+    body: { otp },
+  })
+}
+
+export function resendTransferOtp(id: string) {
+  return apiFetch<{ resent: boolean }>(`/transfers/${id}/resend-otp`, { method: 'POST' })
+}

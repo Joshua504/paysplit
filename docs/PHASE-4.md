@@ -28,6 +28,8 @@ a background worker. The web app screens for rules and Run Now come next.
 | `GET /split-runs/{id}` | One run with every item and transfer | auth |
 | `GET /split-runs/preview?salary_payment_id=` | Recalculated allocation preview | auth |
 | `POST /split-runs` | Execute a run for an unsplit salary payment | approved KYC |
+| `POST /transfers/{id}/authorize` | Submit a Monnify OTP for a pending payout | approved KYC |
+| `POST /transfers/{id}/resend-otp` | Resend the payout OTP | approved KYC |
 
 ## Money flow
 
@@ -94,6 +96,9 @@ with a clear `last_error` and no attempts are burned.
   **Run now** fetches the preview, shows requested versus allocated per rule
   (including skipped rules) and confirms the run; the result opens the run
   detail with every item and transfer status.
+- Pending Monnify payouts show an inline **Authorize payout** form with an OTP
+  field and **Resend code**, so MFA accounts can finish a payout from the app
+  without waiting for Monnify to waive OTP.
 - Both screens read the Phase 4 API and refresh wallet, salary payment and run
   queries after a mutation.
 
