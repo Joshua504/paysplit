@@ -117,7 +117,8 @@ export function SetupChecklistPage() {
             </div>
 
             <div className="px-6">
-              <div className="flex justify-center gap-[10px]">
+              <div className="no-scrollbar overflow-x-auto">
+                <div className="mx-auto flex w-max justify-center gap-[10px]">
                 {visibleSteps.map((item, index) => {
                   const Icon = item.icon
                   const active = index === activeIndex
@@ -146,6 +147,7 @@ export function SetupChecklistPage() {
                     </div>
                   )
                 })}
+                </div>
               </div>
 
               {step === 0 && (
@@ -221,18 +223,18 @@ function StepActions({
 }) {
   return (
     <div className="-mx-6 mt-6 border-t border-[#EAECF0] px-6 pb-6 pt-6">
-      <div className="flex gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <button
           type="button"
           onClick={onLeft}
-          className="h-[60px] flex-1 rounded-[12px] border border-[#D0D5DD] bg-white text-[16px] font-normal text-[#344054] transition-colors hover:bg-[#F9FAFB]"
+          className="h-[60px] flex-1 rounded-[12px] border border-[#D0D5DD] bg-white px-3 text-[14px] font-normal text-[#344054] transition-colors hover:bg-[#F9FAFB] sm:text-[16px]"
         >
           {leftLabel}
         </button>
         <button
           type="submit"
           disabled={loading || disabled}
-          className="h-[60px] flex-1 rounded-[12px] bg-[#33A7F5] text-[16px] font-medium text-white transition-colors hover:bg-[#1E9AE8] disabled:pointer-events-none disabled:opacity-60"
+          className="h-[60px] flex-1 rounded-[12px] bg-[#33A7F5] px-3 text-[14px] font-medium text-white transition-colors hover:bg-[#1E9AE8] disabled:pointer-events-none disabled:opacity-60 sm:text-[16px]"
         >
           {loading ? 'Please wait…' : rightLabel}
         </button>
@@ -816,18 +818,18 @@ function RuleStep({
           </p>
         </div>
         <div className="-mx-6 mt-6 border-t border-[#EAECF0] px-6 pb-6 pt-6">
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             <button
               type="button"
               onClick={onSkip}
-              className="h-[60px] flex-1 rounded-[12px] border border-[#D0D5DD] bg-white text-[16px] text-[#344054] hover:bg-[#F9FAFB]"
+              className="h-[60px] flex-1 rounded-[12px] border border-[#D0D5DD] bg-white px-3 text-[14px] text-[#344054] hover:bg-[#F9FAFB] sm:text-[16px]"
             >
               Skip
             </button>
             <button
               type="button"
               onClick={onFinish}
-              className="h-[60px] flex-1 rounded-[12px] bg-[#33A7F5] text-[16px] font-medium text-white hover:bg-[#1E9AE8]"
+              className="h-[60px] flex-1 rounded-[12px] bg-[#33A7F5] px-3 text-[14px] font-medium text-white hover:bg-[#1E9AE8] sm:text-[16px]"
             >
               Complete Setup &amp; Launch Dashboard
             </button>
