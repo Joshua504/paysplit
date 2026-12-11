@@ -105,14 +105,22 @@ export function RulesPage() {
               <span className="text-[#6F7472]">Split Rules</span>
             </p>
           </div>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="flex h-10 items-center gap-1.5 rounded-[10px] bg-[#33A7F5] px-4 text-[14px] font-medium text-white transition-colors hover:bg-[#1E9AE8]"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            Add New Rule
-          </button>
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/splits"
+              className="flex h-10 items-center gap-1.5 rounded-[10px] border border-[#D0D5DD] bg-white px-4 text-[14px] font-medium text-[#344054] transition-colors hover:bg-[#F9FAFB]"
+            >
+              Run history
+            </Link>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="flex h-10 items-center gap-1.5 rounded-[10px] bg-[#33A7F5] px-4 text-[14px] font-medium text-white transition-colors hover:bg-[#1E9AE8]"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add New Rule
+            </button>
+          </div>
         </div>
       </div>
 
