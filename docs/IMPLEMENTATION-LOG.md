@@ -434,3 +434,23 @@ SendPulse requires the from address to be verified in the SendPulse dashboard be
 - **`docs/PHASE-3.md`** — evidence and endpoint map.
 
 No migration was required; the Phase 1 schema already covered every table.
+
+---
+
+## 16. Phase 3 frontend
+
+- **`web/src/features/destinations/`** — Destinations page (wallets + beneficiaries), wallet cards with accent colours, wallet activity, beneficiary table with search/filter and masked accounts, create/edit dialogs, wallet detail with move-to-salary, and the API client.
+- **`web/src/features/onboarding/SetupChecklistPage.tsx`** — 5-step setup wizard (income source, payment method, first wallet, first beneficiary, first rule) matching the Figma modal.
+- **`api/internal/httpapi/income.go`** — income profile (employer/business, monthly amount, payday) with `0005_income_profile.sql`.
+
+---
+
+## 17. Phase 4: payments, rules and splits
+
+- **`api/internal/httpapi/payments.go`** — salary payment credit, split-run creation and preview, run/list/detail endpoints, run-status recalculation.
+- **`api/internal/httpapi/jobs.go`** — background worker: webhook processing, transfer initiation, reconciliation, and provider-status application (success/failure/reversal).
+- **`api/internal/httpapi/transfers.go`** — OTP authorization, resend and retry endpoints for payouts.
+- **`api/internal/split/engine.go`** — `AllocateWithAvailable` so percentages use the original salary while only the remaining balance is allocated.
+- **`web/src/features/rules/RulesPage.tsx`** — rule builder with baseline, allocation bar and rule modal.
+- **`web/src/features/splits/SplitsPage.tsx`** — run history, Run Now preview/confirm, run detail with transfer status, OTP authorize/resend and retry payout.
+- **`docs/PHASE-4.md`** — evidence and endpoint map.
