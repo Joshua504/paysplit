@@ -14,6 +14,7 @@ import {
   listSplitRuns,
   previewSplitRun,
   resendTransferOtp,
+  retryTransfer,
   type RunItem,
   type SalaryPayment,
   type SplitRun,
@@ -395,6 +396,12 @@ function RunItemRow({ item, onChanged }: { item: RunItem; onChanged: () => void 
     onSuccess: () => setResent(true),
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not resend the code.'),
   })
+  const retry = useMutation({
+    mutationFn: () => retryTransfer(item.transfer!.id),
+    onSuccess: () => onChanged(),
+    onError: (err) =>
+      setError(err instanceof ApiError ? (Object.values(err.fields ?? {})[0] ?? err.message) : (err as Error).message),
+  })
 
   const needsOtp =
     item.transfer?.status === 'processing' && (item.transfer.last_error ?? '').toLowerCase().includes('otp')
@@ -423,6 +430,20 @@ function RunItemRow({ item, onChanged }: { item: RunItem; onChanged: () => void 
               {item.transfer.last_error && <span className="max-w-[180px] truncate">{item.transfer.last_error}</span>}
             </span>
           </div>
+
+          {(item.transfer.status === 'failed' || item.transfer.status === 'reversed') && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#EAECF0] pt-2">
+              <span className="text-[#C94830]">Payout failed — funds returned to your salary.</span>
+              <button
+                type="button"
+                onClick={() => retry.mutate()}
+                disabled={retry.isPending}
+                className="font-semibold text-[#33A7F5] hover:underline disabled:opacity-50"
+              >
+                {retry.isPending ? 'Retrying…' : 'Retry payout'}
+              </button>
+            </div>
+          )}
 
           {needsOtp && (
             <div className="mt-2 border-t border-[#EAECF0] pt-2">

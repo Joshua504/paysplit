@@ -357,3 +357,7 @@ export function authorizeTransfer(id: string, otp: string) {
 export function resendTransferOtp(id: string) {
   return apiFetch<{ resent: boolean }>(`/transfers/${id}/resend-otp`, { method: 'POST' })
 }
+
+export function retryTransfer(id: string) {
+  return apiFetch<{ split_run: SplitRun }>(`/transfers/${id}/retry`, { method: 'POST' })
+}

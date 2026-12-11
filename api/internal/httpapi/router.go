@@ -148,6 +148,7 @@ func NewServer(cfg *config.Config, log *slog.Logger, db *pgxpool.Pool) *Server {
 				r.Route("/transfers/{id}", func(r chi.Router) {
 					r.With(s.requireApprovedKYC).Post("/authorize", s.authorizeTransfer)
 					r.With(s.requireApprovedKYC).Post("/resend-otp", s.resendTransferOTP)
+					r.With(s.requireApprovedKYC).Post("/retry", s.retryTransfer)
 				})
 			})
 		})
