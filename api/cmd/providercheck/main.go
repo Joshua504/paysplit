@@ -68,6 +68,7 @@ func main() {
 		transferStatus  = flag.String("transfer-status", "", "transfer reference to query")
 		transferAuth    = flag.String("transfer-authorize", "", "transfer reference to authorize with -transfer-otp")
 		transferOTP     = flag.String("transfer-otp", "", "OTP for -transfer-authorize")
+		transferResend  = flag.String("transfer-resend-otp", "", "transfer reference to resend an OTP for")
 		dojahBVN        = flag.String("dojah-bvn", "", "BVN to validate with Dojah (defaults to the sandbox test BVN outside production)")
 		dojahNIN        = flag.String("dojah-nin", "", "NIN to look up with Dojah")
 		dojahLiveness   = flag.String("dojah-liveness", "", "path to an image or base64 file for a Dojah liveness check")
@@ -114,6 +115,13 @@ func main() {
 		}
 		if *transferStatus != "" {
 			checkTransferStatus(ctx, c, monnifyClient, *transferStatus)
+		}
+		if *transferResend != "" {
+			if err := monnifyClient.ResendOTP(ctx, *transferResend); err != nil {
+				c.add("monnify transfer resend OTP", fail, "%v", err)
+			} else {
+				c.add("monnify transfer resend OTP", pass, "new OTP requested for %s", *transferResend)
+			}
 		}
 		if *transferAuth != "" && *transferOTP != "" {
 			out, err := monnifyClient.AuthorizeTransfer(ctx, *transferAuth, *transferOTP)
