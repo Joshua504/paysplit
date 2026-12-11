@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import {
   ArrowUpRight,
@@ -18,6 +19,12 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { useMe } from '@/features/auth/useSession'
+import {
+  getIncomeProfile,
+  listBeneficiaries,
+  listRules,
+  listWallets,
+} from '@/features/destinations/api'
 import { CashFlowChart } from './CashFlowChart'
 import { TopNav } from './TopNav'
 
@@ -351,6 +358,7 @@ export function DashboardPage() {
             </div>
 
             <div className="flex flex-col gap-5">
+              <SetupChecklistCard />
               <PartitionCard />
               <WalletsCard />
             </div>
@@ -626,5 +634,126 @@ function WalletsCard() {
         })}
       </div>
     </section>
+  )
+}
+
+function SetupChecklistCard() {
+  const { data: user } = useMe()
+  const incomeQuery = useQuery({ queryKey: ['income-profile'], queryFn: getIncomeProfile })
+  const walletsQuery = useQuery({ queryKey: ['wallets'], queryFn: async () => (await listWallets()).wallets })
+  const beneficiariesQuery = useQuery({
+    queryKey: ['beneficiaries'],
+    queryFn: async () => (await listBeneficiaries()).beneficiaries,
+  })
+  const rulesQuery = useQuery({ queryKey: ['rules'], queryFn: async () => (await listRules()).rules })
+
+  const kycDone = user?.kyc_status === 'approved'
+  const setupDone =
+    Boolean(incomeQuery.data?.income_profile) &&
+    (walletsQuery.data?.length ?? 0) > 0 &&
+    (beneficiariesQuery.data?.length ?? 0) > 0 &&
+    (rulesQuery.data?.length ?? 0) > 0
+
+  if (kycDone && setupDone) return null
+
+  const steps = [
+    {
+      title: 'Signup Account',
+      description: 'Create your Paysplit account',
+      done: true,
+      to: '/dashboard',
+    },
+    {
+      title: 'Complete KYC',
+      description: 'Verify using a government-issued ID',
+      done: kycDone,
+      to: '/onboarding',
+    },
+    {
+      title: 'Setup Checklist',
+      description: 'Add salary source and set your first rule.',
+      done: setupDone,
+      to: '/onboarding/setup',
+    },
+  ]
+  const doneCount = steps.filter((step) => step.done).length
+  const progress = Math.ceil((doneCount / steps.length) * 100)
+
+  return (
+    <section className="rounded-[24px] bg-[#F9F9F9] p-2">
+      <div className="flex items-center justify-between gap-3 px-3.5 pb-2 pt-2.5">
+        <h2 className="text-[16px] font-semibold text-ps-ink sm:text-[18px]">Complete Onboarding</h2>
+        <Link to="/rules" className="flex items-center gap-1 text-[12px] font-medium text-ps-blue hover:underline">
+          See rules
+          <ChevronRight className="size-3.5" aria-hidden="true" />
+        </Link>
+      </div>
+
+      <div className="rounded-[20px] bg-white px-5 py-5">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[13px] text-ps-gray">You are almost there,</p>
+            <p className="mt-0.5 text-[17px] font-bold leading-snug text-ps-ink">Complete your account setup</p>
+            <p className="mt-2 text-[11px] leading-relaxed text-ps-gray">
+              Verify your account to upgrade to a Tier 2. Unlock splitting and get a dedicated account number.
+            </p>
+          </div>
+          <ProgressRing percent={progress} />
+        </div>
+
+        <div className="mt-5 divide-y divide-[#EAEAEA] border-t border-[#EAEAEA]">
+          {steps.map((step) => (
+            <div key={step.title} className="flex items-center justify-between gap-3 py-3.5">
+              <div className="min-w-0">
+                <p className="truncate text-[14px] font-medium text-[#121212]">{step.title}</p>
+                <p className="mt-0.5 truncate text-[12px] text-[#4F4E55]">{step.description}</p>
+              </div>
+              {step.done ? (
+                <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#F0F1F5] px-2.5 py-1.5 text-[11px] font-medium text-[#9A9BA0]">
+                  <span className="grid size-4 place-items-center rounded-full bg-[#9A9BA0] text-white">
+                    <svg viewBox="0 0 24 24" className="size-2.5" fill="none" stroke="currentColor" strokeWidth="4" aria-hidden="true">
+                      <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                  Done
+                </span>
+              ) : (
+                <Link
+                  to={step.to}
+                  className="flex h-7 shrink-0 items-center rounded-[8px] bg-ps-blue px-3 text-[12px] font-medium text-white transition-colors hover:bg-ps-blue-strong"
+                >
+                  Start
+                </Link>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function ProgressRing({ percent }: { percent: number }) {
+  const radius = 32
+  const circumference = 2 * Math.PI * radius
+  const offset = circumference - (Math.min(100, Math.max(0, percent)) / 100) * circumference
+  return (
+    <div className="relative grid size-[84px] shrink-0 place-items-center">
+      <svg viewBox="0 0 84 84" className="absolute inset-0 size-full -rotate-90">
+        <circle cx="42" cy="42" r={radius} fill="none" stroke="#EDF8FF" strokeWidth="7" />
+        <circle
+          cx="42"
+          cy="42"
+          r={radius}
+          fill="none"
+          stroke="#33A7F5"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+        />
+      </svg>
+      <span className="text-[13px] font-semibold text-ps-ink">{percent}%</span>
+    </div>
   )
 }
