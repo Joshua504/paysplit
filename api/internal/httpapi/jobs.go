@@ -342,7 +342,11 @@ func (s *Server) initiateTransfer(ctx context.Context, transferID string) error 
 	if status == "" {
 		status = normalizeProviderTransferStatus(out.TransactionDescription)
 	}
-	return s.applyTransferResult(ctx, transferID, providerReference, status, out.Message)
+	message := out.Message
+	if strings.EqualFold(out.Status, "PENDING_AUTHORIZATION") && message == "" {
+		message = "Waiting for OTP authorization"
+	}
+	return s.applyTransferResult(ctx, transferID, providerReference, status, message)
 }
 
 func (s *Server) reconcileTransfers(ctx context.Context) {
@@ -389,6 +393,9 @@ func (s *Server) reconcileTransfers(ctx context.Context) {
 		if providerReference == "" {
 			providerReference = reference
 		}
+		if strings.EqualFold(out.Status, "PENDING_AUTHORIZATION") && out.Message == "" {
+			out.Message = "Waiting for OTP authorization"
+		}
 		if err := s.applyTransferResult(ctx, id, providerReference, status, out.Message); err != nil {
 			s.log.Error("apply transfer result failed", "transfer_id", id, "error", err)
 		}
@@ -399,7 +406,7 @@ func normalizeProviderTransferStatus(status string) string {
 	switch strings.ToUpper(strings.TrimSpace(status)) {
 	case "SUCCESS", "SUCCESSFUL", "COMPLETED", "PAID":
 		return "successful"
-	case "FAILED", "FAILURE", "DECLINED":
+	case "FAILED", "FAILURE", "DECLINED", "EXPIRED", "CANCELLED", "CANCELED":
 		return "failed"
 	case "REVERSED", "REVERSAL":
 		return "reversed"

@@ -65,6 +65,9 @@ func main() {
 		transferAccount = flag.String("transfer-account", "", "destination account number")
 		transferName    = flag.String("transfer-name", "", "destination account name from name enquiry")
 		transferAmount  = flag.String("transfer-amount", "10", "transfer amount in naira")
+		transferStatus  = flag.String("transfer-status", "", "transfer reference to query")
+		transferAuth    = flag.String("transfer-authorize", "", "transfer reference to authorize with -transfer-otp")
+		transferOTP     = flag.String("transfer-otp", "", "OTP for -transfer-authorize")
 		dojahBVN        = flag.String("dojah-bvn", "", "BVN to validate with Dojah (defaults to the sandbox test BVN outside production)")
 		dojahNIN        = flag.String("dojah-nin", "", "NIN to look up with Dojah")
 		dojahLiveness   = flag.String("dojah-liveness", "", "path to an image or base64 file for a Dojah liveness check")
@@ -108,6 +111,17 @@ func main() {
 		}
 		if *transferBank != "" || *transferAccount != "" {
 			checkTransfer(ctx, c, monnifyClient, cfg, *transferBank, *transferAccount, *transferName, *transferAmount)
+		}
+		if *transferStatus != "" {
+			checkTransferStatus(ctx, c, monnifyClient, *transferStatus)
+		}
+		if *transferAuth != "" && *transferOTP != "" {
+			out, err := monnifyClient.AuthorizeTransfer(ctx, *transferAuth, *transferOTP)
+			if err != nil {
+				c.add("monnify transfer authorize", fail, "%v", err)
+			} else {
+				c.add("monnify transfer authorize", pass, "%s · %s", out.Status, out.Message)
+			}
 		}
 	} else {
 		c.add("monnify config", skip, "MONNIFY_API_KEY / SECRET_KEY / CONTRACT_CODE not fully set")
@@ -232,6 +246,15 @@ func checkReservedAccount(ctx context.Context, c *checker, client *monnify.Clien
 		accounts = append(accounts, fmt.Sprintf("%s %s", a.BankName, a.AccountNumber))
 	}
 	c.add("monnify reserved account", pass, "%s · %s", acct.Status, strings.Join(accounts, ", "))
+}
+
+func checkTransferStatus(ctx context.Context, c *checker, client *monnify.Client, reference string) {
+	out, err := client.TransferStatus(ctx, reference)
+	if err != nil {
+		c.add("monnify transfer status", fail, "%v", err)
+		return
+	}
+	c.add("monnify transfer status", pass, "%s · %s · %s", out.Status, out.TransactionDescription, out.Message)
 }
 
 func checkTransfer(ctx context.Context, c *checker, client *monnify.Client, cfg *config.Config, bank, account, name, amount string) {
