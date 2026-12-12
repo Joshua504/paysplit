@@ -137,6 +137,16 @@ func NewServer(cfg *config.Config, log *slog.Logger, db *pgxpool.Pool) *Server {
 				})
 
 				r.Get("/salary-payments", s.listSalaryPayments)
+				r.Get("/dashboard", s.dashboardSummary)
+
+				r.Route("/transactions", func(r chi.Router) {
+					r.Get("/", s.listTransactions)
+					r.Route("/{id}", func(r chi.Router) {
+						r.Get("/", s.getTransaction)
+						r.Get("/receipt", s.transactionReceipt)
+					})
+				})
+				r.Get("/statements", s.statements)
 
 				r.Route("/split-runs", func(r chi.Router) {
 					r.Get("/", s.listSplitRuns)
