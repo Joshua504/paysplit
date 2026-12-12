@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { createElement, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import {
@@ -9,22 +9,22 @@ import {
   Download,
   Eye,
   EyeOff,
-  HeartPulse,
-  Plane,
   Plus,
   RefreshCw,
   Search,
-  Wallet,
-  type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { formatNairaWhole } from '@/lib/money'
 import { useMe } from '@/features/auth/useSession'
 import {
   getIncomeProfile,
+  getSalaryAccount,
   listBeneficiaries,
   listRules,
   listWallets,
 } from '@/features/destinations/api'
+import { categoryIcon, categoryLabels } from '@/features/destinations/ui'
+import { getDashboard } from '@/features/records/api'
 import { CashFlowChart } from './CashFlowChart'
 import { TopNav } from './TopNav'
 
@@ -42,56 +42,7 @@ const notifications = [
   'Rent 2027 rule is ready for the next salary run.',
 ]
 
-const activity: Activity[] = [
-  {
-    destination: 'Dec Trip Fund Wallet',
-    category: 'Savings',
-    date: 'Nov 21, 2025',
-    status: 'Success',
-    amount: '-₦850,000',
-  },
-  {
-    destination: 'Dec Trip Fund Wallet',
-    category: 'Savings',
-    date: 'Nov 29, 2025',
-    status: 'Success',
-    amount: '+₦150,000',
-  },
-]
 
-const walletRows: {
-  name: string
-  category: string
-  amount: string
-  icon: LucideIcon
-  row: string
-  iconBg: string
-}[] = [
-  {
-    name: 'Dec Trip Fund',
-    category: 'Vacation',
-    amount: '₦220,000',
-    icon: Plane,
-    row: 'bg-[#EEF5F0]',
-    iconBg: 'bg-[#11B01E]',
-  },
-  {
-    name: 'Emergency Buffer',
-    category: 'Emergency',
-    amount: '₦220,000',
-    icon: HeartPulse,
-    row: 'bg-[#FFEDE8]',
-    iconBg: 'bg-[#FC4F24]',
-  },
-  {
-    name: 'Wealth Pocket',
-    category: 'Investment',
-    amount: '₦220,000',
-    icon: Wallet,
-    row: 'bg-[#F0E5FF]',
-    iconBg: 'bg-[#8A38F5]',
-  },
-]
 
 export function DashboardPage({
   navMode = 'app',
@@ -114,9 +65,35 @@ export function DashboardPage({
   )
   const [search, setSearch] = useState('')
 
+  const dashboardQuery = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard })
+  const salaryQuery = useQuery({ queryKey: ['salary-account'], queryFn: getSalaryAccount })
+  const walletsQuery = useQuery({ queryKey: ['wallets'], queryFn: async () => (await listWallets()).wallets })
+
+  const dashboard = dashboardQuery.data?.dashboard
+  const salaryAccount = salaryQuery.data?.salary_account
+  const realWallets = walletsQuery.data ?? []
+  const salaryBalance = dashboard?.salary_balance ?? 0
+  const totalReceived = dashboard?.total_received ?? 0
+  const totalAllocated = dashboard?.total_allocated ?? 0
+  const walletTotal = dashboard?.wallet_total ?? 0
+  const nextDate = dashboard?.next_salary_date ?? '—'
+  const allocationPct = totalReceived > 0 ? Math.round((totalAllocated / totalReceived) * 100) : 0
+
   const rows = useMemo(() => {
+    const source: Activity[] = (dashboard?.recent_transactions ?? []).map((tx) => {
+      const sign = tx.direction === 'in' ? '+' : tx.direction === 'out' ? '-' : ''
+      return {
+        destination: tx.destination_name || tx.sender_name || tx.account_name || tx.label,
+        category: tx.type === 'salary_received' ? 'Salary' : tx.transfer_status ? 'Payout' : 'Allocation',
+        date: new Date(tx.created_at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' }),
+        status: tx.transfer_status
+          ? tx.transfer_status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+          : 'Success',
+        amount: `${sign}${formatNairaWhole(tx.amount)}`,
+      }
+    })
     if (activeTab === 'Beneficiaries') return []
-    const base = activeTab === 'Wallets' ? activity.filter((row) => row.destination.includes('Wallet')) : activity
+    const base = activeTab === 'Wallets' ? source.filter((row) => row.category !== 'Payout') : source
     const term = search.trim().toLowerCase()
     if (!term) return base
     return base.filter(
@@ -125,19 +102,23 @@ export function DashboardPage({
         row.category.toLowerCase().includes(term) ||
         row.date.toLowerCase().includes(term),
     )
-  }, [activeTab, search])
+  }, [activeTab, search, dashboard])
 
   const exportActivity = () => {
-    const rowsForCsv = [
-      ['Destination', 'Category', 'Date', 'Status', 'Amount'],
-      ...activity.map((row) => [row.destination, row.category, row.date, row.status, row.amount]),
-    ]
-    const csv = rowsForCsv.map((row) => row.map((cell) => `"${cell}"`).join(',')).join('\n')
+    const source = (dashboard?.recent_transactions ?? []).map((tx) => [
+      tx.label,
+      tx.reference,
+      new Date(tx.created_at).toLocaleString('en-NG'),
+      tx.direction,
+      formatNairaWhole(tx.amount),
+    ])
+    const csv = [['Description', 'Reference', 'Date', 'Direction', 'Amount'], ...source]
+      .map((row) => row.map((cell) => `"${cell}"`).join(',')).join('\n')
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = 'paysplit-activity-sample.csv'
+    anchor.download = 'paysplit-activity.csv'
     anchor.click()
     URL.revokeObjectURL(url)
   }
@@ -252,7 +233,7 @@ export function DashboardPage({
           <p className="text-[15px] text-ps-ink sm:text-[16px]">Salary Account Balance</p>
           <div className="mt-2 flex items-center gap-3">
             <p className="text-[34px] font-extrabold leading-none tracking-[-0.02em] sm:text-[42px]">
-              {balanceVisible ? '₦850,000' : '₦••••••'}
+              {balanceVisible ? formatNairaWhole(salaryBalance) : '₦••••••'}
             </p>
             <button
               type="button"
@@ -268,7 +249,9 @@ export function DashboardPage({
             </button>
           </div>
           <p className="mt-2 text-[13px]">
-            <span className="text-ps-gray">****2345 {accountName}</span>{' '}
+            <span className="text-ps-gray">
+              {salaryAccount ? `****${salaryAccount.account_number.slice(-4)} · ${salaryAccount.bank_name}` : accountName}
+            </span>{' '}
             <Link to="/settings" className="ml-2 font-medium text-ps-blue hover:underline">
               View Account Details
             </Link>
@@ -278,30 +261,34 @@ export function DashboardPage({
         <StatCard
           to="/splits"
           title="Split Allocation"
-          value="₦612,500"
-          left="6 Split running"
+          value={formatNairaWhole(totalAllocated)}
+          left={`${dashboard?.recent_runs?.length ?? 0} Split running`}
           right={
             <span className="flex items-center gap-1 font-medium text-ps-green">
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
-              72% of Salary
+              {allocationPct}% of Salary
             </span>
           }
         />
         <StatCard
           to="/wallets"
           title="Total in Wallets"
-          value="₦1,610,000"
+          value={formatNairaWhole(walletTotal)}
           left="Active wallets"
-          right="4 Target wallets"
+          right={`${realWallets.length} wallets`}
         />
         <StatCard
           to="/splits"
           title="Expected Next Split Run"
-          value="Nov 25, 2026"
+          value={nextDate}
           left="Fund Status:"
           right={
-            <span className="rounded-[4px] bg-[#FFEDE8] px-2 py-0.5 text-[11px] font-medium text-ps-red">
-              Unavailable
+            <span
+              className={`rounded-[4px] px-2 py-0.5 text-[11px] font-medium ${
+                salaryBalance > 0 ? 'bg-[#EAFFED] text-[#0F7A22]' : 'bg-[#FFEDE8] text-ps-red'
+              }`}
+            >
+              {salaryBalance > 0 ? 'Available' : 'Unavailable'}
             </span>
           }
         />
@@ -319,10 +306,10 @@ export function DashboardPage({
                     </h2>
                     <div className="mt-3 flex flex-wrap items-baseline gap-2.5">
                       <p className="text-[28px] font-extrabold leading-none tracking-[-0.02em] sm:text-[32px]">
-                        ₦850,000
+                        {formatNairaWhole(totalReceived)}
                       </p>
-                      <span className="text-[13px] font-medium text-ps-green">+18%</span>
-                      <span className="text-[13px] text-ps-gray">from last month</span>
+                      <span className="text-[13px] font-medium text-ps-green">{allocationPct}% allocated</span>
+                      <span className="text-[13px] text-ps-gray">of salary received</span>
                     </div>
                   </div>
 
@@ -363,7 +350,7 @@ export function DashboardPage({
             <div className="flex flex-col gap-5">
               {!hideSetupChecklist && <SetupChecklistCard />}
               <PartitionCard />
-              <WalletsCard />
+              <WalletsCard wallets={realWallets} />
             </div>
           </div>
         </div>
@@ -509,7 +496,7 @@ function ActivityCard({
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-3 px-4 py-3 text-[12px] text-ps-gray sm:px-5 sm:text-[13px]">
-        <span>Showing 5 of 7 activity entries</span>
+        <span>Showing {rows.length} activity entries</span>
         <Link
           to="/transactions"
           className="flex items-center gap-1 font-medium text-ps-blue hover:underline"
@@ -602,7 +589,8 @@ function PartitionCard() {
   )
 }
 
-function WalletsCard() {
+function WalletsCard({ wallets }: { wallets: { id: string; name: string; category: string; balance: number }[] }) {
+  const shown = wallets.slice(0, 4)
   return (
     <section className="rounded-[24px] border border-ps-line bg-white p-5">
       <div className="flex items-center justify-between gap-3">
@@ -613,28 +601,23 @@ function WalletsCard() {
       </div>
 
       <div className="mt-4 space-y-2.5">
-        {walletRows.map((wallet) => {
-          const Icon = wallet.icon
-          return (
-            <Link
-              key={wallet.name}
-              to="/wallets"
-              className={cn(
-                'flex items-center gap-3 rounded-[12px] px-3 py-2.5 transition-opacity hover:opacity-85',
-                wallet.row,
-              )}
-            >
-              <span className={cn('grid size-9 shrink-0 place-items-center rounded-[8px] text-white', wallet.iconBg)}>
-                <Icon className="size-[18px]" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-semibold text-ps-ink">{wallet.name}</span>
-                <span className="block text-[11px] text-ps-gray">{wallet.category}</span>
-              </span>
-              <span className="shrink-0 text-[15px] font-semibold tracking-[-0.01em]">{wallet.amount}</span>
-            </Link>
-          )
-        })}
+        {shown.map((wallet) => (
+          <Link
+            key={wallet.id}
+            to={`/wallets/${wallet.id}`}
+            className="flex items-center gap-3 rounded-[12px] bg-[#F7F8FA] px-3 py-2.5 transition-opacity hover:opacity-85"
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-[8px] bg-[#33A7F5] text-white">
+              {createElement(categoryIcon(wallet.category), { className: 'size-[18px]', 'aria-hidden': true })}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-semibold text-ps-ink">{wallet.name}</span>
+              <span className="block text-[11px] text-ps-gray">{categoryLabels[wallet.category] ?? wallet.category}</span>
+            </span>
+            <span className="shrink-0 text-[15px] font-semibold tracking-[-0.01em]">{formatNairaWhole(wallet.balance)}</span>
+          </Link>
+        ))}
+        {shown.length === 0 && <p className="py-4 text-center text-[12px] text-ps-gray">No wallets yet.</p>}
       </div>
     </section>
   )

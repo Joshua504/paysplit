@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import {
-  ArrowLeftRight,
   Settings,
 } from 'lucide-react'
 import { AppShell } from '@/components/app/AppShell'
@@ -27,6 +26,7 @@ import { DestinationsPage } from '@/features/destinations/DestinationsPage'
 import { WalletDetailPage } from '@/features/destinations/WalletDetailPage'
 import { RulesPage } from '@/features/rules/RulesPage'
 import { SplitsPage } from '@/features/splits/SplitsPage'
+import { TransactionsPage } from '@/features/transactions/TransactionsPage'
 import { SetupChecklistPage } from '@/features/onboarding/SetupChecklistPage'
 
 const queryClient = new QueryClient({
@@ -74,29 +74,14 @@ export default function App() {
               <Route path="/beneficiaries" element={<DestinationsPage tab="beneficiaries" />} />
               <Route path="/rules" element={<RulesPage />} />
               <Route path="/splits" element={<SplitsPage />} />
+              <Route path="/transactions" element={<TransactionsPage />} />
 
               <Route element={<AppShell />}>
 
 
 
 
-              <Route
-                path="/transactions"
-                element={
-                  <ComingSoonPage
-                    title="Transactions"
-                    description="Search every movement, open the detail and download a receipt."
-                    phase="Phase 5"
-                    icon={<ArrowLeftRight />}
-                    bullets={[
-                      'Filters by type, status, destination and date',
-                      'Receipts for salary and transfer records',
-                      'CSV and PDF statements',
-                      'Loading, empty and error states on every list',
-                    ]}
-                  />
-                }
-              />
+
               <Route
                 path="/settings"
                 element={
