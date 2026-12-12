@@ -335,7 +335,7 @@ export function DashboardPage({
                   </div>
                 </div>
 
-                <CashFlowChart />
+                <CashFlowChart data={dashboard?.cash_flow ?? []} />
               </section>
 
               <ActivityCard
@@ -349,7 +349,7 @@ export function DashboardPage({
 
             <div className="flex flex-col gap-5">
               {!hideSetupChecklist && <SetupChecklistCard />}
-              <PartitionCard />
+              <PartitionCard dashboard={dashboard} />
               <WalletsCard wallets={realWallets} />
             </div>
           </div>
@@ -509,15 +509,20 @@ function ActivityCard({
   )
 }
 
-function PartitionCard() {
+function PartitionCard({ dashboard }: { dashboard: import('@/features/records/api').Dashboard | undefined }) {
+  const wallets = dashboard?.wallet_total ?? 0
+  const beneficiaries = (dashboard?.total_paid_out ?? 0) + (dashboard?.pending_total ?? 0)
+  const remaining = dashboard?.salary_balance ?? 0
+  const total = Math.max(1, wallets + beneficiaries + remaining)
+  const walletPct = (wallets / total) * 100
+  const benPct = (beneficiaries / total) * 100
+  const remPct = Math.max(0, 100 - walletPct - benPct)
+
   return (
     <section className="flex min-h-[430px] flex-col rounded-[24px] border border-ps-line bg-gradient-to-b from-[#FAFAF9] to-white p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[16px] font-semibold text-ps-ink sm:text-[18px]">Salary Partition</h2>
-        <Link
-          to="/rules"
-          className="flex items-center gap-1 text-[13px] font-medium text-ps-blue hover:underline"
-        >
+        <Link to="/rules" className="flex items-center gap-1 text-[13px] font-medium text-ps-blue hover:underline">
           See rules
           <ChevronRight className="size-3.5" aria-hidden="true" />
         </Link>
@@ -528,41 +533,22 @@ function PartitionCard() {
           <svg viewBox="0 0 200 200" className="absolute inset-0 size-full -rotate-90">
             <circle cx="100" cy="100" r="86" fill="none" stroke="#E4E4E4" strokeWidth="14" />
             <circle
-              cx="100"
-              cy="100"
-              r="86"
-              fill="none"
-              stroke="#33A7F5"
-              strokeWidth="14"
-              pathLength={100}
-              strokeDasharray="65 35"
-              strokeDashoffset={-30.83}
+              cx="100" cy="100" r="86" fill="none" stroke="#33A7F5" strokeWidth="14"
+              pathLength={100} strokeDasharray={`${walletPct} ${100 - walletPct}`} strokeDashoffset={0}
             />
             <circle
-              cx="100"
-              cy="100"
-              r="86"
-              fill="none"
-              stroke="#171918"
-              strokeWidth="14"
-              pathLength={100}
-              strokeDasharray="17 83"
-              strokeDashoffset={-95.83}
+              cx="100" cy="100" r="86" fill="none" stroke="#171918" strokeWidth="14"
+              pathLength={100} strokeDasharray={`${benPct} ${100 - benPct}`} strokeDashoffset={-walletPct}
             />
             <circle
-              cx="100"
-              cy="100"
-              r="70"
-              fill="none"
-              stroke="#D6D6D6"
-              strokeWidth="1"
-              strokeDasharray="3 4"
+              cx="100" cy="100" r="86" fill="none" stroke="#D6D6D6" strokeWidth="14"
+              pathLength={100} strokeDasharray={`${remPct} ${100 - remPct}`} strokeDashoffset={-(walletPct + benPct)}
             />
           </svg>
           <div className="text-center">
             <p className="text-[12px] font-semibold text-ps-ink">Salary Remaining</p>
-            <p className="mt-1 text-[24px] font-extrabold leading-none tracking-[-0.02em]">₦237,500</p>
-            <p className="mt-2 text-[11px] font-medium text-ps-green">28% Left</p>
+            <p className="mt-1 text-[24px] font-extrabold leading-none tracking-[-0.02em]">{formatNairaWhole(remaining)}</p>
+            <p className="mt-2 text-[11px] font-medium text-ps-green">{Math.round(remPct)}% Left</p>
           </div>
         </div>
       </div>
@@ -571,7 +557,7 @@ function PartitionCard() {
         <Link to="/wallets" className="group flex min-w-0 items-center gap-3 pr-3">
           <span className="h-10 w-[4px] shrink-0 rounded-full bg-ps-blue" />
           <span className="min-w-0">
-            <span className="block text-[19px] font-bold leading-tight tracking-[-0.02em]">₦477,500</span>
+            <span className="block text-[19px] font-bold leading-tight tracking-[-0.02em]">{formatNairaWhole(wallets)}</span>
             <span className="block text-[11px] text-ps-gray">Wallets</span>
           </span>
           <ChevronRight className="ml-auto size-4 shrink-0 text-ps-gray" aria-hidden="true" />
@@ -579,7 +565,7 @@ function PartitionCard() {
         <Link to="/beneficiaries" className="group flex min-w-0 items-center gap-3 pl-3">
           <span className="h-10 w-[4px] shrink-0 rounded-full bg-ps-ink" />
           <span className="min-w-0">
-            <span className="block text-[19px] font-bold leading-tight tracking-[-0.02em]">₦135,000</span>
+            <span className="block text-[19px] font-bold leading-tight tracking-[-0.02em]">{formatNairaWhole(beneficiaries)}</span>
             <span className="block text-[11px] text-ps-gray">Beneficiaries</span>
           </span>
           <ChevronRight className="ml-auto size-4 shrink-0 text-ps-gray" aria-hidden="true" />

@@ -26,6 +26,12 @@ export type TransactionEntry = {
   account_type: string
 }
 
+export type CashFlowDay = {
+  date: string
+  in: number
+  out: number
+}
+
 export type Dashboard = {
   salary_balance: number
   wallet_total: number
@@ -37,6 +43,7 @@ export type Dashboard = {
   next_salary_date: string | null
   recent_runs: SplitRun[]
   recent_transactions: Transaction[]
+  cash_flow: CashFlowDay[]
 }
 
 export function getDashboard() {

@@ -264,6 +264,12 @@ func (s *Server) loadTransactions(ctx context.Context, userID string, filter tra
 // Handlers
 // ---------------------------------------------------------------------------
 
+type cashFlowDay struct {
+	Date string `json:"date"`
+	In   int64  `json:"in"`
+	Out  int64  `json:"out"`
+}
+
 func (s *Server) dashboardSummary(w http.ResponseWriter, r *http.Request) {
 	user := userFrom(r.Context())
 	ctx := r.Context()
@@ -321,6 +327,13 @@ func (s *Server) dashboardSummary(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	cashFlow, err := s.cashFlowSeries(ctx, user.ID)
+	if err != nil {
+		s.logRequestError(r, err, "cash flow series failed")
+		Error(w, r, http.StatusInternalServerError, "internal_error", "Could not load the dashboard.", nil)
+		return
+	}
+
 	JSON(w, r, http.StatusOK, map[string]any{"dashboard": map[string]any{
 		"salary_balance":      salaryBalance,
 		"wallet_total":        walletTotal,
@@ -332,7 +345,68 @@ func (s *Server) dashboardSummary(w http.ResponseWriter, r *http.Request) {
 		"next_salary_date":    nextSalaryDate,
 		"recent_runs":         runs,
 		"recent_transactions": transactions,
+		"cash_flow":           cashFlow,
 	}})
+}
+
+// cashFlowSeries buckets the user's money in and out by day over the last 14
+// days. Inflow is salary received plus reversed payouts; outflow is successful
+// payouts.
+func (s *Server) cashFlowSeries(ctx context.Context, userID string) ([]cashFlowDay, error) {
+	daily := map[string][2]int64{}
+	add := func(day time.Time, in, out int64) {
+		key := day.Format("2006-01-02")
+		value := daily[key]
+		value[0] += in
+		value[1] += out
+		daily[key] = value
+	}
+
+	rows, err := s.db.Query(ctx, `
+		SELECT paid_at, amount FROM salary_payments
+		WHERE user_id = $1 AND paid_at >= now() - interval '30 days'`, userID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var day time.Time
+		var amount int64
+		if rows.Scan(&day, &amount) == nil {
+			add(day, amount, 0)
+		}
+	}
+	rows.Close()
+
+	rows, err = s.db.Query(ctx, `
+		SELECT completed_at, amount, status FROM transfers
+		WHERE user_id = $1 AND completed_at IS NOT NULL AND completed_at >= now() - interval '30 days'
+		  AND status IN ('successful', 'reversed')`, userID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var day time.Time
+		var amount int64
+		var status string
+		if rows.Scan(&day, &amount, &status) == nil {
+			if status == "successful" {
+				add(day, 0, amount)
+			} else {
+				add(day, amount, 0)
+			}
+		}
+	}
+	rows.Close()
+
+	today := time.Now()
+	start := today.AddDate(0, 0, -13)
+	series := make([]cashFlowDay, 0, 14)
+	for i := 0; i < 14; i++ {
+		day := start.AddDate(0, 0, i)
+		value := daily[day.Format("2006-01-02")]
+		series = append(series, cashFlowDay{Date: day.Format("2006-01-02"), In: value[0], Out: value[1]})
+	}
+	return series, nil
 }
 
 func (s *Server) listTransactions(w http.ResponseWriter, r *http.Request) {
