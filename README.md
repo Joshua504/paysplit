@@ -4,7 +4,7 @@ PaySplit gives every verified salaried employee a dedicated salary account, then
 
 Built for the Talent Nation assessment. Nigeria, NGN only. Money is stored as integer kobo in a double-entry ledger.
 
-**Status:** Phases 1–6 (foundation, auth & KYC, salary accounts & ledger, webhooks/payouts/rules, records/receipts/statements, admin console, notifications, settings & audit log) are built and verified locally. Documentation ([OpenAPI](docs/openapi.yaml), [Tool-Choice Writeup](docs/TOOL-CHOICE.md)) is complete; cloud deployment (Render/Vercel) and demo recording remain for final submission.
+**Status:** Phases 1–6 (foundation, auth & KYC, salary accounts & ledger, webhooks/payouts/rules, records/receipts/statements, admin console, notifications, settings & audit log) are built and verified locally. Netlify/Render deployment configuration is included; creating the hosted services and recording the demo remain external steps.
 
 ## Stack
 
@@ -17,7 +17,7 @@ Built for the Talent Nation assessment. Nigeria, NGN only. Money is stored as in
 | KYC | Dojah (BVN/NIN + liveness widget) |
 | Email | SendPulse, Mailgun or Brevo (first configured wins) |
 | Monitoring | Sentry |
-| Jobs | River (Phase 4) |
+| Jobs | Embedded PostgreSQL polling worker in the API process |
 
 ## Repository layout
 
@@ -116,12 +116,11 @@ cd api && go run ./cmd/providercheck \
 ## Architecture
 
 ```
-Browser ── /api ──► Go service (Render) ──► Neon Postgres
-                          │
-                          ├── Monnify (reserved accounts, disbursements)
-                          ├── Dojah (identity + liveness)
-                          ├── Brevo (email)
-                          └── Sentry (errors)
+Browser ──► Netlify (web + /api proxy) ──► Go service (Render) ──► Neon Postgres
+                                               ├── Monnify (reserved accounts, disbursements)
+                                               ├── Dojah (identity + liveness)
+                                               ├── Brevo (email)
+                                               └── Sentry (errors)
 ```
 
 Salary flow, implemented across the phases:
@@ -131,7 +130,7 @@ Monnify webhook → verify + store once → job credits ledger → split run
 → wallet postings and transfer jobs → provider result → final status + notification
 ```
 
-The API is stateless apart from Postgres; background work will run in the same process via River. Vercel proxies `/api` to Render so the browser only talks to one origin.
+The API's durable state is in Postgres, and its polling worker runs in the API process. Netlify proxies `/api` to Render so the browser only talks to one origin.
 
 ### Auth and onboarding
 
@@ -179,7 +178,7 @@ Actions needed before the Phase 1 exit check can pass in full:
 
 1. **Monnify disbursements.** Enable *Disbursements to third party accounts* in Settings → Preferences. Then email `integration-support@monnify.com` to (a) waive payout MFA/OTP for automated transfers and (b) whitelist the server's static IP. Set `MONNIFY_WALLET_ACCOUNT` to the funding wallet.
 2. **Webhook delivery.** Configure the Monnify sandbox webhook URL to `https://<api-host>/api/v1/webhooks/monnify` and run a simulator payment. The local receiver and dedupe path are already proven with signed/simulated payloads.
-3. **Sentry, Render, Vercel.** Create the projects and add `SENTRY_DSN`; deployment is Phase 7.
+3. **Sentry and hosting.** Add `SENTRY_DSN` after creating the monitoring project; configure Netlify and Render using the included deployment files.
 4. **Email provider.** SendPulse is configured and working; OTP and reset emails are accepted and delivered. For a branded sender later, verify a custom domain or sender in SendPulse and update `SENDPULSE_FROM_EMAIL`. Mailgun and Brevo remain as fallbacks.
 
 The liveness step is built as a camera capture that sends a selfie to Dojah’s liveness endpoint and is confirmed server-side. Real email delivery still needs the Brevo sender verified; development logs verification codes for local testing.
@@ -193,7 +192,7 @@ All secrets live in `.env` server-side and are never included in the web build.
 | `DATABASE_URL` | Neon Postgres connection string |
 | `SESSION_SECRET` | cookie signing; at least 32 chars in production |
 | `APP_URL`, `WEB_ORIGIN` | public web origin, used for CORS and Origin checks |
-| `API_PORT` | API listen port (default 8080) |
+| `API_PORT` | API listen port (default 8080; falls back to the host-provided `PORT`) |
 | `SENTRY_DSN` | error reporting (optional locally) |
 | `MONNIFY_BASE_URL` | sandbox or live base URL |
 | `MONNIFY_API_KEY`, `MONNIFY_SECRET_KEY`, `MONNIFY_CONTRACT_CODE` | Monnify credentials |
@@ -226,7 +225,7 @@ Accessibility baseline: skip link, semantic landmarks, visible focus, labelled f
 - **Phase 4 — Payments and rules:** complete ([docs/PHASE-4.md](docs/PHASE-4.md)).
 - **Phase 5 — Records:** complete ([docs/PHASE-5.md](docs/PHASE-5.md)).
 - **Phase 6 — Admin and settings:** complete ([docs/PHASE-6.md](docs/PHASE-6.md)).
-- **Phase 7 — Ship:** tests, accessibility pass, [docs/openapi.yaml](docs/openapi.yaml), and [docs/TOOL-CHOICE.md](docs/TOOL-CHOICE.md) complete ([docs/PHASE-7.md](docs/PHASE-7.md)); Render/Vercel deploy and demo video remain for submission.
+- **Phase 7 — Ship:** tests, accessibility pass, [docs/openapi.yaml](docs/openapi.yaml), [docs/TOOL-CHOICE.md](docs/TOOL-CHOICE.md), and deployment configuration complete ([docs/PHASE-7.md](docs/PHASE-7.md)); hosted deployment and demo video remain for submission.
 
 See [docs/PHASE-CHECKLIST.md](docs/PHASE-CHECKLIST.md) for the checklist and [docs/IMPLEMENTATION-LOG.md](docs/IMPLEMENTATION-LOG.md) for early architectural notes.
 

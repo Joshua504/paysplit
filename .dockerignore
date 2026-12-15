@@ -1,0 +1,16 @@
+.git/
+.idea/
+.vscode/
+**/.env
+**/.env.*
+**/secrets/
+**/node_modules/
+**/dist/
+**/build/
+**/bin/
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.log
+*.log

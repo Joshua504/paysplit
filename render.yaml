@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: paysplit-api
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: LOG_LEVEL
+        value: info
+      - key: MONNIFY_BASE_URL
+        value: https://sandbox.monnify.com
+      - key: DOJAH_BASE_URL
+        value: https://sandbox.dojah.io

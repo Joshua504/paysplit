@@ -61,11 +61,15 @@ func Load() (*Config, error) {
 	if dojahBaseURL == "" {
 		dojahBaseURL = defaultDojahBaseURL(envName)
 	}
+	apiPort := env("API_PORT", "")
+	if apiPort == "" {
+		apiPort = env("PORT", "8080")
+	}
 	c := &Config{
 		Env:           envName,
 		AppURL:        env("APP_URL", "http://localhost:5173"),
 		WebOrigin:     env("WEB_ORIGIN", "http://localhost:5173"),
-		APIPort:       env("API_PORT", "8080"),
+		APIPort:       apiPort,
 		SessionSecret: env("SESSION_SECRET", ""),
 		LogLevel:      env("LOG_LEVEL", "info"),
 		SentryDSN:     env("SENTRY_DSN", ""),
