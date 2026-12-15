@@ -6,6 +6,14 @@ Built for the Talent Nation assessment. Nigeria, NGN only. Money is stored as in
 
 **Status:** Phases 1–6 (foundation, auth & KYC, salary accounts & ledger, webhooks/payouts/rules, records/receipts/statements, admin console, notifications, settings & audit log) are built and verified locally. Netlify/Render deployment configuration is included; creating the hosted services and recording the demo remain external steps.
 
+## Submission deliverables
+
+- [x] Public repository: [github.com/Joshua504/paysplit](https://github.com/Joshua504/paysplit).
+- [x] README with project overview, architecture, setup, run commands, and current status.
+- [ ] Working live deployment on a free host. No live URL is verified yet; the checked-in API deployment uses Render's paid `starter` plan, so it does not meet the free-host requirement as-is.
+- [ ] 3–5 minute demo video. The timed walkthrough in [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md) is ready to record; the video itself has not been made.
+- [x] Required tool-choice writeup: [docs/TOOL-CHOICE.md](docs/TOOL-CHOICE.md).
+
 ## Stack
 
 | Layer | Choice |
@@ -54,7 +62,7 @@ web/
   src/features/settings profile, salary day, password, notification preferences, export, closure
   src/features/admin    separate admin auth, stats, users, salaries/runs, test pay-ins, audit log
   src/lib               API client, money helpers
-docs/                   PRD, technical design, OpenAPI 3.1 spec, tool-choice writeup, phase reports
+docs/                   PRD, technical design, OpenAPI 3.1 spec, tool-choice writeup, demo script, phase reports
 ```
 
 ## Local setup
