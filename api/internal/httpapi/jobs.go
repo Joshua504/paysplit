@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"paysplit/api/internal/ledger"
+	"paysplit/api/internal/money"
 	"paysplit/api/internal/monnify"
 )
 
@@ -428,15 +430,15 @@ func (s *Server) applyTransferResult(ctx context.Context, transferID, providerRe
 	}
 	defer tx.Rollback(ctx)
 
-	var current, reference, userID, runItemID, runID string
+	var current, reference, userID, runItemID, runID, destName string
 	var amount int64
 	err = tx.QueryRow(ctx, `
-		SELECT t.status, t.reference, t.user_id::text, t.run_item_id::text, t.amount, i.run_id::text
+		SELECT t.status, t.reference, t.user_id::text, t.run_item_id::text, t.amount, i.run_id::text, i.destination_name
 		FROM transfers t
 		JOIN split_run_items i ON i.id = t.run_item_id
 		WHERE t.id = $1
 		FOR UPDATE OF t`, transferID).
-		Scan(&current, &reference, &userID, &runItemID, &amount, &runID)
+		Scan(&current, &reference, &userID, &runItemID, &amount, &runID, &destName)
 	if err != nil {
 		return err
 	}
@@ -556,6 +558,36 @@ func (s *Server) applyTransferResult(ctx context.Context, transferID, providerRe
 
 	if err := tx.Commit(ctx); err != nil {
 		return err
+	}
+	amountText := money.String(amount)
+	switch target {
+	case "successful":
+		s.notifyUser(ctx, userID,
+			"transfer-succeeded:"+transferID,
+			"transfer_succeeded",
+			"Payout sent to "+destName,
+			fmt.Sprintf("%s was sent to %s.", amountText, destName),
+			"PaySplit payout receipt: "+destName,
+			fmt.Sprintf("Your payout of %s to %s succeeded (reference %s).", amountText, destName, reference),
+		)
+	case "failed":
+		s.notifyUser(ctx, userID,
+			"transfer-failed:"+transferID,
+			"transfer_failed",
+			"Payout failed: "+destName,
+			fmt.Sprintf("%s to %s failed and was returned to your salary account.", amountText, destName),
+			"PaySplit payout failed: "+destName,
+			fmt.Sprintf("Your payout of %s to %s failed (%s). The funds were returned to your salary account.", amountText, destName, message),
+		)
+	case "reversed":
+		s.notifyUser(ctx, userID,
+			"transfer-reversed:"+transferID,
+			"transfer_reversed",
+			"Payout reversed: "+destName,
+			fmt.Sprintf("%s to %s was reversed and credited back to your salary account.", amountText, destName),
+			"PaySplit payout reversed: "+destName,
+			fmt.Sprintf("Your payout of %s to %s was reversed and returned to your salary account.", amountText, destName),
+		)
 	}
 	return s.recalcRunStatus(ctx, runID)
 }

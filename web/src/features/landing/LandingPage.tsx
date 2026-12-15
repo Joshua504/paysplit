@@ -3,38 +3,34 @@ import { ArrowRight, Apple, Play } from 'lucide-react'
 import { PaysplitMark } from '@/components/Brand'
 
 const navLinks = [
-  { label: 'About Paysplit', href: '#about' },
+  { label: 'About PaySplit', href: '#about' },
   { label: 'Blog', href: '#blog' },
   { label: 'Contact', href: '#contact' },
 ]
 
 export function LandingPage() {
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-[#080E13] font-sans text-white">
+    <div className="relative min-h-dvh overflow-hidden bg-[#000] font-sans text-white">
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            'radial-gradient(70% 90% at 15% 45%, rgba(51,167,245,0.10) 0%, rgba(8,14,19,0) 60%), radial-gradient(55% 80% at 88% 90%, rgba(51,167,245,0.10) 0%, rgba(8,14,19,0) 65%)',
+            'radial-gradient(31% 106% at 67% 112%, rgba(51,167,245,0.23) 0%, rgba(51,167,245,0.1723) 45%, rgba(51,167,245,0) 100%), radial-gradient(37% 110% at 13% 115%, rgba(51,167,245,0.31) 0%, rgba(51,167,245,0) 100%), linear-gradient(90deg, #000 0%, #121212 100%)',
         }}
       />
 
-      <div className="pointer-events-none absolute bottom-0 right-0 hidden h-[801px] w-[880px] lg:block">
+      <div className="pointer-events-none absolute bottom-0 right-0 hidden h-[801px] w-[1360px] min-[1400px]:block">
         <img
-          src="/landing-art.png"
+          src="/landing-art-wide.webp"
           alt=""
-          className="h-full w-full object-cover"
-          style={{
-            maskImage: 'linear-gradient(to right, transparent 0%, black 12%)',
-            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 12%)',
-          }}
+          className="h-full w-full object-contain"
         />
       </div>
 
-      <header className="relative z-10 mx-auto flex h-[102px] max-w-[1440px] items-center justify-between px-5 lg:px-14">
+      <header className="relative z-10 mx-auto flex h-[102px] max-w-[1440px] items-center justify-between px-5 lg:pl-[52px] lg:pr-[50px]">
         <Link to="/" className="flex items-center gap-2.5" aria-label="Paysplit home">
           <PaysplitMark className="size-[26px]" />
-          <span className="text-[19px] font-bold tracking-[-0.03em] text-white">Paysplit</span>
+          <span className="text-[16px] font-semibold tracking-[-0.03em] text-white">Paysplit</span>
         </Link>
 
         <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-10 md:flex" aria-label="Landing">
@@ -59,7 +55,7 @@ export function LandingPage() {
           </Link>
           <Link
             to="/register"
-            className="flex h-[46px] items-center gap-2 rounded-[12px] bg-[#33A7F5] px-5 text-[14px] font-semibold text-white transition-colors hover:bg-[#1E9AE8] sm:h-[52px] sm:px-6 sm:text-[15px]"
+            className="flex h-[60px] w-[133px] items-center justify-center gap-2 rounded-[12px] bg-[#33A7F5] text-[14px] font-semibold text-white transition-colors hover:bg-[#1E9AE8]"
           >
             Get Started
             <ArrowRight className="size-4" aria-hidden="true" />
@@ -69,7 +65,7 @@ export function LandingPage() {
 
       <main className="relative z-10 mx-auto flex min-h-[calc(100dvh-102px)] max-w-[1440px] flex-col px-5 pb-16 pt-12 lg:px-14 lg:pt-[160px]">
         <div className="max-w-[570px]">
-          <h1 className="text-[40px] font-medium leading-[0.99] tracking-[-0.045em] text-white sm:text-[54px] lg:text-[64px]">
+          <h1 className="text-[40px] font-normal leading-[0.95] tracking-normal text-white sm:text-[54px] lg:text-[64px]">
             We automate
             <br />
             salary partitions
@@ -79,11 +75,11 @@ export function LandingPage() {
             financial clarity.
           </h1>
 
-          <div className="mt-6 flex flex-wrap gap-3 sm:mt-8 sm:gap-4">
+          <div className="mt-6 flex flex-wrap gap-2 sm:mt-8">
             <a
               href="#app-store"
               aria-label="Download Paysplit on the App Store"
-              className="flex h-[58px] items-center gap-3 rounded-[12px] border border-white/10 bg-black px-5 transition-colors hover:bg-[#111820]"
+              className="flex h-[58px] w-[178px] items-center gap-2 rounded-[20px] bg-[#121212] px-6 transition-colors hover:bg-[#1b1b1b]"
             >
               <Apple className="size-6 text-white" aria-hidden="true" />
               <span className="leading-tight">
@@ -94,11 +90,9 @@ export function LandingPage() {
             <a
               href="#google-play"
               aria-label="Download Paysplit on Google Play"
-              className="flex h-[58px] items-center gap-3 rounded-[12px] border border-white/10 bg-black px-5 transition-colors hover:bg-[#111820]"
+              className="flex h-[58px] w-[173px] items-center gap-2 rounded-[20px] bg-[#121212] px-6 transition-colors hover:bg-[#1b1b1b]"
             >
-              <span className="grid size-6 place-items-center rounded-[3px] border border-white/80">
-                <Play className="size-3 fill-white text-white" aria-hidden="true" />
-              </span>
+              <Play className="size-6 fill-white text-white" aria-hidden="true" />
               <span className="leading-tight">
                 <span className="block text-[9px] text-white/65">GET IT ON</span>
                 <span className="block text-[15px] font-semibold text-white">Google play</span>

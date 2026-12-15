@@ -1,4 +1,4 @@
-import { createElement, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -6,10 +6,6 @@ import {
   ArrowRightLeft,
   ChevronRight,
   Pencil,
-  PiggyBank,
-  Target,
-  TrendingDown,
-  TrendingUp,
   Trash2,
 } from 'lucide-react'
 import { TopNav } from '@/features/dashboard/TopNav'
@@ -24,13 +20,13 @@ import {
 } from './api'
 import { WalletModal } from './WalletModal'
 import {
-  categoryIcon,
   categoryLabels,
   DestinationDialog,
   DialogButton,
   DestinationField,
   formatDateTime,
   StripedProgress,
+  titleCase,
 } from './ui'
 
 export function WalletDetailPage() {
@@ -96,24 +92,18 @@ export function WalletDetailPage() {
       </div>
 
       <div className="mx-auto mt-5 w-full max-w-[1440px] px-5 pb-12">
-        <section className="rounded-[32px] border border-[#E4E4E4] bg-white p-6">
+        <section className="rounded-[32px] border border-[#E4E4E4] bg-white p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-center gap-3">
               <Link
                 to="/wallets"
                 aria-label="Back to wallets"
-                className="grid size-9 place-items-center rounded-lg border border-[#E4E4E4] text-[#6F7472] hover:bg-[#F9F9F9] hover:text-[#171918]"
+                className="grid size-9 place-items-center rounded-lg text-[#171918] hover:bg-[#F9F9F9]"
               >
                 <ArrowLeft className="size-4" aria-hidden="true" />
               </Link>
-              <span className="grid size-10 place-items-center rounded-[9px] bg-[#EEF5F0] text-[#0F9523]">
-                {createElement(categoryIcon(wallet.category), { className: 'size-5', 'aria-hidden': true })}
-              </span>
               <div>
                 <h2 className="text-[20px] font-medium text-[#171918]">{wallet.name}</h2>
-                <p className="text-[13px] text-[#6F7472]">
-                  {categoryLabels[wallet.category] ?? wallet.category} · Created {new Date(wallet.created_at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })}
-                </p>
               </div>
             </div>
 
@@ -121,52 +111,54 @@ export function WalletDetailPage() {
               <button
                 type="button"
                 onClick={() => setEditOpen(true)}
-                className="flex h-9 items-center gap-1.5 rounded-[10px] border border-[#E4E4E4] bg-white px-3 text-[13px] font-medium text-[#171918] hover:bg-[#F9F9F9]"
+                className="flex h-9 items-center gap-1.5 rounded-[10px] bg-white px-3 text-[13px] font-medium text-[#171918] hover:bg-[#F9F9F9]"
               >
-                <Pencil className="size-3.5" aria-hidden="true" /> Edit
+                <Pencil className="size-3.5" aria-hidden="true" /> Edit Wallet
               </button>
               <button
                 type="button"
                 onClick={() => setMoveOpen(true)}
-                className="flex h-9 items-center gap-1.5 rounded-[10px] border border-[#E4E4E4] bg-white px-3 text-[13px] font-medium text-[#171918] hover:bg-[#F9F9F9]"
+                className="flex h-9 items-center gap-1.5 rounded-[10px] bg-[#33A7F5] px-4 text-[13px] font-medium text-white hover:bg-[#1E9AE8]"
               >
-                <ArrowRightLeft className="size-3.5" aria-hidden="true" /> Move to salary
+                <ArrowRightLeft className="size-3.5" aria-hidden="true" /> Move
               </button>
               <button
                 type="button"
                 onClick={() => setDeleteOpen(true)}
-                className="flex h-9 items-center gap-1.5 rounded-[10px] border border-[#E4E4E4] bg-white px-3 text-[13px] font-medium text-[#C94830] hover:bg-[#FFEDE8]"
+                className="grid size-9 place-items-center rounded-[10px] text-[#C94830] hover:bg-[#FFEDE8]"
+                aria-label="Delete wallet"
               >
-                <Trash2 className="size-3.5" aria-hidden="true" /> Delete
+                <Trash2 className="size-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <MetricCard icon={<PiggyBank className="size-4" />} label="Wallet Balance" value={formatNairaWhole(wallet.balance)} />
-            <MetricCard icon={<Target className="size-4" />} label="Budget Target" value={wallet.target_amount ? formatNairaWhole(wallet.target_amount) : 'No target'} />
-            <MetricCard icon={<TrendingUp className="size-4" />} label="Total Allocated" value={formatNairaWhole(wallet.total_allocated)} />
-            <MetricCard icon={<TrendingDown className="size-4" />} label="Moved Back" value={formatNairaWhole(wallet.total_moved_back)} />
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <SummaryCard label="Available Balance" value={formatNairaWhole(wallet.balance)} />
+            <SummaryCard label="Total Allocated" value={formatNairaWhole(wallet.total_allocated)} hint="Cumulative salary split" />
+            <SummaryCard label="Total Moved back" value={formatNairaWhole(wallet.total_moved_back)} hint="Transferred to main salary" />
+            <div className="min-h-[150px] rounded-[20px] bg-gradient-to-b from-[#EAF6FF] to-white p-5">
+              <p className="text-[16px] font-medium text-[#171918]">Goal Progress Target</p>
+              {wallet.target_amount ? (
+                <>
+                  <div className="mt-9 flex items-center justify-between text-[12px] text-[#555653]">
+                    <span>Target: {formatNairaWhole(wallet.target_amount)}</span>
+                    <span className="font-semibold text-[#171918]">
+                      {Math.round((wallet.balance / wallet.target_amount) * 100)}%
+                    </span>
+                  </div>
+                  <div className="mt-2"><StripedProgress percent={(wallet.balance / wallet.target_amount) * 100} /></div>
+                </>
+              ) : (
+                <p className="mt-9 text-[13px] text-[#6F7472]">No target amount set</p>
+              )}
+            </div>
           </div>
 
-          {wallet.target_amount && (
-            <div className="mt-6 rounded-[20px] border border-[#E4E4E4] p-5">
-              <div className="flex items-center justify-between text-[13px] text-[#171918]">
-                <span>Target progress</span>
-                <span className="font-semibold">
-                  {Math.min(100, Math.round((wallet.balance / wallet.target_amount) * 100))}%
-                </span>
-              </div>
-              <div className="mt-3">
-                <StripedProgress percent={(wallet.balance / wallet.target_amount) * 100} />
-              </div>
-            </div>
-          )}
-
-          <div className="mt-8">
+          <div className="mt-7">
             <h3 className="text-[18px] font-medium text-[#171918]">Linked Rule</h3>
             {wallet.linked_rule ? (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-[#E4E4E4] p-5">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-[#E4E4E4] p-4">
                 <div>
                   <p className="text-[13px] text-[#4F4E55]">Allocation Method/Value</p>
                   <p className="mt-1 text-[18px] font-semibold text-[#121212]">
@@ -174,7 +166,6 @@ export function WalletDetailPage() {
                       ? `${wallet.linked_rule.value / 100}%`
                       : formatNairaWhole(wallet.linked_rule.value)}
                   </p>
-                  <p className="mt-1 text-[12px] capitalize text-[#727A90]">{wallet.linked_rule.status}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-[13px] text-[#727A90]">
@@ -182,9 +173,9 @@ export function WalletDetailPage() {
                   </p>
                   <Link
                     to="/rules"
-                    className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[#E4E4E4] px-3 text-[13px] font-medium text-[#171918] hover:bg-[#F9F9F9]"
+                    className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[#33A7F5] px-3 text-[13px] font-medium text-[#33A7F5] hover:bg-[#EAF6FF]"
                   >
-                    Manage rule
+                    Reconfigure Rule
                   </Link>
                 </div>
               </div>
@@ -203,31 +194,37 @@ export function WalletDetailPage() {
             )}
           </div>
 
-          <div className="mt-8 rounded-[24px] bg-[#F9F9F9] p-4">
+          <div className="mt-4 rounded-[24px] bg-[#F9F9F9] p-3 sm:p-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-[18px] font-medium text-[#171918]">Wallet Activity</h3>
+              <h3 className="text-[18px] font-medium text-[#171918]">Wallet Transaction History</h3>
               <span className="text-[12px] text-[#6F7472]">{activity.length} entries</span>
             </div>
-            <div className="mt-4 overflow-x-auto rounded-[16px] bg-white">
-              <div className="min-w-[760px]">
-                <div className="grid grid-cols-[170px_minmax(0,1fr)_180px_140px] gap-3 border-b border-[#E4E4E4] bg-[#F9F9F9] px-4 py-3 text-[12px] text-[#6F7472]">
+            <div className="mt-4 overflow-x-auto rounded-[18px] border border-[#E4E4E4] bg-white">
+              <div className="min-w-[950px]">
+                <div className="grid grid-cols-[minmax(160px,1fr)_minmax(180px,1.2fr)_120px_180px_100px_130px_20px] gap-3 border-b border-[#E4E4E4] px-4 py-3 text-[12px] text-[#6F7472]">
                   <span>Reference</span>
-                  <span>Description</span>
+                  <span>Destination</span>
+                  <span>Category</span>
                   <span>Date</span>
+                  <span>Status</span>
                   <span className="text-right">Amount</span>
+                  <span aria-hidden="true" />
                 </div>
                 {activity.map((item) => (
                   <div
                     key={item.id}
-                    className="grid grid-cols-[170px_minmax(0,1fr)_180px_140px] items-center gap-3 border-b border-[#EFEFEF] px-4 py-3.5 text-[13px] last:border-0"
+                    className="grid grid-cols-[minmax(160px,1fr)_minmax(180px,1.2fr)_120px_180px_100px_130px_20px] items-center gap-3 border-b border-[#E4E4E4] px-4 py-3.5 text-[13px] last:border-0"
                   >
                     <span className="tabular truncate text-[#555653]">{item.reference}</span>
-                    <span className="truncate text-[#171918]">{item.description || '—'}</span>
+                    <span className="truncate text-[#171918]">{item.description || wallet.name}</span>
+                    <span><span className="rounded-[8px] border border-[#E4E4E4] bg-[#F9F9F9] px-2.5 py-1 text-[12px]">{categoryLabels[wallet.category] ?? titleCase(wallet.category)}</span></span>
                     <span className="text-[#555653]">{formatDateTime(item.created_at)}</span>
+                    <span><span className="rounded-full bg-[#EFF7F1] px-2.5 py-1 text-[11px] font-medium text-[#589E67]">Success</span></span>
                     <span className={item.amount < 0 ? 'tabular text-right font-medium text-[#33A7F5]' : 'tabular text-right font-medium text-[#0F9523]'}>
                       {item.amount < 0 ? '-' : '+'}
                       {formatNairaWhole(Math.abs(item.amount))}
                     </span>
+                    <ChevronRight className="size-4 text-[#555653]" aria-hidden="true" />
                   </div>
                 ))}
                 {activity.length === 0 && (
@@ -266,12 +263,15 @@ export function WalletDetailPage() {
   )
 }
 
-function MetricCard({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+function SummaryCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-[20px] border border-[#E4E4E4] p-5">
-      <span className="grid size-9 place-items-center rounded-[10px] bg-[#EAF6FF] text-[#33A7F5]">{icon}</span>
-      <p className="mt-3 text-[13px] text-[#6F7472]">{label}</p>
-      <p className="mt-1 text-[22px] font-semibold tracking-[-0.01em] text-[#171918]">{value}</p>
+    <div className="min-h-[150px] rounded-[20px] bg-gradient-to-b from-[#EAF6FF] to-white p-5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[16px] font-medium text-[#171918]">{label}</p>
+        <ChevronRight className="size-4 text-[#555653]" aria-hidden="true" />
+      </div>
+      <p className="mt-8 text-[30px] font-semibold tracking-[-0.02em] text-[#171918]">{value}</p>
+      {hint && <p className="mt-1 text-[13px] text-[#555653]">{hint}</p>}
     </div>
   )
 }

@@ -29,10 +29,12 @@ export function WalletModal({
   open,
   onClose,
   wallet,
+  onCreateRule,
 }: {
   open: boolean
   onClose: () => void
   wallet?: Wallet | null
+  onCreateRule?: (destinationId: string) => void
 }) {
   const queryClient = useQueryClient()
   const [name, setName] = useState(wallet?.name ?? '')
@@ -58,7 +60,7 @@ export function WalletModal({
   }
 
   const mutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (createRuleAfterSave: boolean) => {
       let targetKobo: number | null = null
       if (!noTarget) {
         targetKobo = parseNairaToKobo(target)
@@ -66,25 +68,26 @@ export function WalletModal({
           throw new Error('Enter a valid target amount or choose “No targeted amount”.')
         }
       }
-      if (wallet) {
-        return updateWallet(wallet.id, {
+      const saved = wallet
+        ? await updateWallet(wallet.id, {
           name: name.trim(),
           category,
           target_amount: targetKobo ?? undefined,
           clear_target: noTarget,
           accent_color: accent,
         })
-      }
-      return createWallet({
-        name: name.trim(),
-        category,
-        target_amount: targetKobo,
-        accent_color: accent,
-      })
+        : await createWallet({
+            name: name.trim(),
+            category,
+            target_amount: targetKobo,
+            accent_color: accent,
+          })
+      return { saved, createRuleAfterSave }
     },
-    onSuccess: () => {
+    onSuccess: ({ saved, createRuleAfterSave }) => {
       queryClient.invalidateQueries({ queryKey: ['wallets'] })
       onClose()
+      if (createRuleAfterSave) onCreateRule?.(saved.wallet.id)
     },
     onError: (err) => {
       if (err instanceof ApiError) {
@@ -101,23 +104,25 @@ export function WalletModal({
       onClose={onClose}
       title={wallet ? 'Edit Wallet' : 'Create New Wallet'}
       footer={
-        <>
-          <DialogButton variant="secondary" onClick={onClose}>
-            Cancel
-          </DialogButton>
-          <DialogButton
-            loading={mutation.isPending}
-            onClick={() => {
-              if (!name.trim()) {
-                setError('Enter a wallet name.')
-                return
-              }
-              mutation.mutate()
-            }}
-          >
-            {wallet ? 'Save changes' : 'Create wallet'}
-          </DialogButton>
-        </>
+        onCreateRule && !wallet ? (
+          <>
+            <DialogButton variant="secondary" loading={mutation.isPending} onClick={() => submit(false)}>
+              Save
+            </DialogButton>
+            <DialogButton loading={mutation.isPending} onClick={() => submit(true)}>
+              Create Rule
+            </DialogButton>
+          </>
+        ) : (
+          <>
+            <DialogButton variant="secondary" onClick={onClose}>
+              Cancel
+            </DialogButton>
+            <DialogButton loading={mutation.isPending} onClick={() => submit(false)}>
+              {wallet ? 'Save changes' : 'Create wallet'}
+            </DialogButton>
+          </>
+        )
       }
     >
       <div className="grid gap-5 sm:grid-cols-2">
@@ -186,4 +191,12 @@ export function WalletModal({
       )}
     </DestinationDialog>
   )
+
+  function submit(createRuleAfterSave: boolean) {
+    if (!name.trim()) {
+      setError('Enter a wallet name.')
+      return
+    }
+    mutation.mutate(createRuleAfterSave)
+  }
 }

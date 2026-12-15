@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Camera, LoaderCircle, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -12,8 +12,17 @@ export function LivenessPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const videoRef = useRef<HTMLVideoElement>(null)
+  const backdropVideoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const setVideoElement = useCallback((element: HTMLVideoElement | null) => {
+    videoRef.current = element
+    if (element && streamRef.current) element.srcObject = streamRef.current
+  }, [])
+  const setBackdropVideoElement = useCallback((element: HTMLVideoElement | null) => {
+    backdropVideoRef.current = element
+    if (element && streamRef.current) element.srcObject = streamRef.current
+  }, [])
   const [cameraError, setCameraError] = useState(() =>
     typeof navigator !== 'undefined' && navigator.mediaDevices
       ? ''
@@ -35,6 +44,7 @@ export function LivenessPage() {
         }
         streamRef.current = stream
         if (videoRef.current) videoRef.current.srcObject = stream
+        if (backdropVideoRef.current) backdropVideoRef.current.srcObject = stream
       })
       .catch(() => {
         setCameraError('We could not open your camera. Check permissions or upload a photo instead.')
@@ -116,24 +126,40 @@ export function LivenessPage() {
       description="Ensure you are in good lighting. Look directly into the camera frame."
     >
       <div className="flex flex-1 flex-col">
-        <div className="relative h-[300px] w-full overflow-hidden rounded-[12px] bg-[#EAF6FF] sm:h-[310px]">
+        <div className="relative h-[300px] w-full overflow-hidden rounded-[12px] bg-[#F0F1F1] sm:h-[330px]">
           {preview ? (
-            <img src={preview} alt="Captured selfie" className="h-full w-full object-cover" />
+            <img
+              src={preview}
+              alt=""
+              className="absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-[7px]"
+            />
           ) : (
             <video
-              ref={videoRef}
+              ref={setBackdropVideoElement}
               autoPlay
               playsInline
               muted
-              aria-label="Camera preview"
-              className="h-full w-full scale-x-[-1] object-cover"
+              aria-hidden="true"
+              className="absolute inset-0 h-full w-full scale-110 scale-x-[-1] object-cover opacity-25 blur-[7px]"
             />
           )}
 
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 size-[240px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[#11B01E] sm:size-[250px]"
-          />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-white/45" />
+
+          <div className="absolute left-1/2 top-1/2 size-[240px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-[3px] border-[#11B01E] bg-[#EAF6FF] sm:size-[250px]">
+            {preview ? (
+              <img src={preview} alt="Captured selfie" className="h-full w-full object-cover" />
+            ) : (
+              <video
+                ref={setVideoElement}
+                autoPlay
+                playsInline
+                muted
+                aria-label="Camera preview"
+                className="h-full w-full scale-x-[-1] object-cover"
+              />
+            )}
+          </div>
 
           {mutation.isPending && (
             <span className="absolute inset-0 grid place-items-center bg-[#0B1119]/45 text-white">

@@ -14,6 +14,7 @@ export type Transaction = {
   created_at: string
   destination_name: string
   destination_type: string
+  category: string
   transfer_status: string
   transfer_reference: string
   sender_name: string
@@ -53,6 +54,7 @@ export function getDashboard() {
 export function listTransactions(params: {
   type?: string
   direction?: string
+  destination_type?: 'wallet' | 'beneficiary'
   q?: string
   from?: string
   to?: string
@@ -62,6 +64,7 @@ export function listTransactions(params: {
   const search = new URLSearchParams()
   if (params.type) search.set('type', params.type)
   if (params.direction) search.set('direction', params.direction)
+  if (params.destination_type) search.set('destination_type', params.destination_type)
   if (params.q) search.set('q', params.q)
   if (params.from) search.set('from', params.from)
   if (params.to) search.set('to', params.to)

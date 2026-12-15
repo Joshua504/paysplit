@@ -25,10 +25,12 @@ export function BeneficiaryModal({
   open,
   onClose,
   beneficiary,
+  onCreateRule,
 }: {
   open: boolean
   onClose: () => void
   beneficiary?: Beneficiary | null
+  onCreateRule?: (destinationId: string) => void
 }) {
   const queryClient = useQueryClient()
   const [bankCode, setBankCode] = useState(beneficiary?.bank_code ?? '')
@@ -80,29 +82,29 @@ export function BeneficiaryModal({
   }
 
   const mutation = useMutation({
-    mutationFn: () => {
-      if (beneficiary) {
-        return updateBeneficiary(beneficiary.id, {
+    mutationFn: async (createRuleAfterSave: boolean) => {
+      const saved = beneficiary
+        ? await updateBeneficiary(beneficiary.id, {
           name: accountName || beneficiary.name,
           category,
           account_name: accountName,
           narration,
         })
-      }
-      const bank = banksQuery.data?.banks.find((item) => item.code === bankCode)
-      return createBeneficiary({
-        name: accountName,
-        category,
-        bank_code: bankCode,
-        bank_name: bank?.name ?? '',
-        account_number: accountNumber,
-        account_name: accountName,
-        narration,
-      })
+        : await createBeneficiary({
+            name: accountName,
+            category,
+            bank_code: bankCode,
+            bank_name: banksQuery.data?.banks.find((item) => item.code === bankCode)?.name ?? '',
+            account_number: accountNumber,
+            account_name: accountName,
+            narration,
+          })
+      return { saved, createRuleAfterSave }
     },
-    onSuccess: () => {
+    onSuccess: ({ saved, createRuleAfterSave }) => {
       queryClient.invalidateQueries({ queryKey: ['beneficiaries'] })
       onClose()
+      if (createRuleAfterSave) onCreateRule?.(saved.beneficiary.id)
     },
     onError: (err) => {
       if (err instanceof ApiError) setError(err.fields?.account_number ?? err.message)
@@ -120,26 +122,25 @@ export function BeneficiaryModal({
       onClose={onClose}
       title={beneficiary ? 'Edit Recipient/Beneficiary' : 'Add Recipient/Beneficiary'}
       footer={
-        <>
-          <DialogButton variant="secondary" onClick={onClose}>
-            Cancel
-          </DialogButton>
-          <DialogButton
-            loading={mutation.isPending}
-            disabled={!canSubmit}
-            onClick={() => {
-              if (!beneficiary) {
-                if (!bankCode) return setError('Choose a bank.')
-                if (!/^[0-9]{10}$/.test(accountNumber)) return setError('Enter a 10-digit account number.')
-              }
-              if (!accountName.trim()) return setError('Enter the account name.')
-              setError('')
-              mutation.mutate()
-            }}
-          >
-            {beneficiary ? 'Save changes' : 'Save beneficiary'}
-          </DialogButton>
-        </>
+        onCreateRule && !beneficiary ? (
+          <>
+            <DialogButton variant="secondary" loading={mutation.isPending} disabled={!canSubmit} onClick={() => submit(false)}>
+              Save
+            </DialogButton>
+            <DialogButton loading={mutation.isPending} disabled={!canSubmit} onClick={() => submit(true)}>
+              Create Rule
+            </DialogButton>
+          </>
+        ) : (
+          <>
+            <DialogButton variant="secondary" onClick={onClose}>
+              Cancel
+            </DialogButton>
+            <DialogButton loading={mutation.isPending} disabled={!canSubmit} onClick={() => submit(false)}>
+              {beneficiary ? 'Save changes' : 'Save beneficiary'}
+            </DialogButton>
+          </>
+        )
       }
     >
       <div className="space-y-5">
@@ -231,4 +232,14 @@ export function BeneficiaryModal({
       </div>
     </DestinationDialog>
   )
+
+  function submit(createRuleAfterSave: boolean) {
+    if (!beneficiary) {
+      if (!bankCode) return setError('Choose a bank.')
+      if (!/^[0-9]{10}$/.test(accountNumber)) return setError('Enter a 10-digit account number.')
+    }
+    if (!accountName.trim()) return setError('Enter the account name.')
+    setError('')
+    mutation.mutate(createRuleAfterSave)
+  }
 }

@@ -10,22 +10,23 @@ function shortDate(value: string) {
 export function CashFlowChart({ data }: { data: CashFlowDay[] }) {
   const max = Math.max(1, ...data.map((day) => Math.max(day.in, day.out)))
   const activeIndex = [...data].reverse().findIndex((day) => day.in > 0 || day.out > 0)
+  const latestIndex = activeIndex >= 0 ? data.length - 1 - activeIndex : -1
   const latest = activeIndex >= 0 ? data[data.length - 1 - activeIndex] : null
   const latestLabel = latest ? shortDate(latest.date) : 'No activity yet'
 
-  const inPct = (value: number) => (value / max) * 100
-  const outPct = (value: number) => (value / max) * 100
+  const inPct = (value: number) => (value / max) * 50
+  const outPct = (value: number) => (value / max) * 50
 
   return (
-    <div className="mt-12">
-      <div className="relative ml-9 h-[258px] sm:h-[264px]">
+    <div className="mt-6">
+      <div className="relative ml-9 h-[280px] sm:h-[298px]">
         {[1, 0.5, 0, -0.5, -1].map((factor) => {
           const top = factor >= 0 ? 50 - inPct(max) * factor : 50 + outPct(max) * -factor
-          const label = factor === 0 ? '₦0' : `${factor > 0 ? '+' : '-'}${formatNairaWhole(Math.round(max * Math.abs(factor)))}`
+          const label = factor === 0 ? '₦0' : `${factor > 0 ? '' : '-'}₦${Math.round((max * Math.abs(factor)) / 1000)}`
           return (
             <div key={factor} className="absolute inset-x-0" style={{ top: `${top}%` }}>
               <span className="absolute -left-9 -translate-y-1/2 text-[11px] text-[#7C7C7C]">{label}</span>
-              <div className={factor === 0 ? 'border-t border-dashed border-ps-gray/80' : 'border-t border-dashed border-ps-line'} />
+              <div className={factor === 0 ? 'border-t border-dashed border-ps-gray/80' : 'border-t border-[#F0F0F0]'} />
             </div>
           )
         })}
@@ -42,13 +43,13 @@ export function CashFlowChart({ data }: { data: CashFlowDay[] }) {
                 <div className="absolute inset-y-0 left-1/2 w-5 -translate-x-1/2 sm:w-[38px]">
                   {hasIn && (
                     <div
-                      className="absolute inset-x-0 rounded-t-[7px] bg-ps-blue"
+                      className={`absolute inset-x-0 rounded-t-[7px] ${index === latestIndex ? 'bg-ps-blue' : 'bg-gradient-to-t from-[#F1F1F1] to-[#EAF6FF]'}`}
                       style={{ top: `${top}%`, height: `${50 - top}%` }}
                     />
                   )}
                   {hasOut && (
                     <div
-                      className="absolute inset-x-0 rounded-b-[7px] bg-ps-ink"
+                      className={`absolute inset-x-0 rounded-b-[7px] ${index === latestIndex ? 'bg-ps-ink' : 'bg-gradient-to-b from-white to-[#F1F1F1]'}`}
                       style={{ top: `${50}%`, height: `${bottom - 50}%` }}
                     />
                   )}
@@ -60,7 +61,7 @@ export function CashFlowChart({ data }: { data: CashFlowDay[] }) {
         </div>
 
         {latest && (
-          <div className="absolute left-[calc(54%+16px)] top-[12%] hidden w-[246px] rounded-[14px] border border-ps-line bg-white p-4 shadow-[0_18px_40px_-24px_rgba(23,25,24,0.35)] md:block">
+          <div className="absolute left-[calc(54%+16px)] top-[12%] hidden w-[168px] rounded-[14px] border border-ps-line bg-white p-3 shadow-[0_18px_40px_-24px_rgba(23,25,24,0.35)] md:block">
             <p className="text-[13px] text-ps-gray">{latestLabel}</p>
             <div className="mt-4 space-y-3">
               <div className="flex items-center gap-2 text-[14px]">

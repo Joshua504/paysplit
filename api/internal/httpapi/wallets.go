@@ -405,6 +405,9 @@ func (s *Server) moveWalletToSalary(w http.ResponseWriter, r *http.Request) {
 
 	newBalance, _ := ledger.Balance(ctx, s.db, walletAccountID, true)
 	salaryBalance, _ := ledger.Balance(ctx, s.db, salaryAccountID, true)
+	s.writeAudit(ctx, r, "user", user.ID, "wallet_move_to_salary", "wallet", walletID, map[string]any{
+		"amount": req.Amount, "reference": reference,
+	})
 	JSON(w, r, http.StatusOK, map[string]any{
 		"wallet_balance": newBalance,
 		"salary_balance": salaryBalance,

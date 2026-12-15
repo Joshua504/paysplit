@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import {
+  ChevronLeft,
   ChevronRight,
   Eye,
   Pencil,
@@ -32,7 +33,6 @@ import {
   DestinationDialog,
   DialogButton,
   EmptyPanel,
-  formatDate,
   formatDateTime,
   PillTabs,
   titleCase,
@@ -69,7 +69,6 @@ export function DestinationsPage({ tab }: { tab: Tab }) {
   const [editingWallet, setEditingWallet] = useState<Wallet | null>(null)
   const [beneficiaryModalOpen, setBeneficiaryModalOpen] = useState(false)
   const [editingBeneficiary, setEditingBeneficiary] = useState<Beneficiary | null>(null)
-  const [viewingBeneficiary, setViewingBeneficiary] = useState<Beneficiary | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null)
 
   const salaryDay = salaryQuery.data?.salary_account?.salary_day ?? null
@@ -135,7 +134,7 @@ export function DestinationsPage({ tab }: { tab: Tab }) {
               error={beneficiariesQuery.isError}
               salaryDay={salaryDay}
               onCreate={openCreate}
-              onView={setViewingBeneficiary}
+              onView={(beneficiary) => navigate(`/beneficiaries/${beneficiary.id}`)}
               onEdit={(beneficiary) => {
                 setEditingBeneficiary(beneficiary)
                 setBeneficiaryModalOpen(true)
@@ -151,6 +150,7 @@ export function DestinationsPage({ tab }: { tab: Tab }) {
       <WalletModal
         open={walletModalOpen}
         wallet={editingWallet}
+        onCreateRule={(destinationId) => navigate('/rules', { state: { createRule: true, destinationType: 'wallet', destinationId } })}
         onClose={() => {
           setWalletModalOpen(false)
           setEditingWallet(null)
@@ -159,41 +159,12 @@ export function DestinationsPage({ tab }: { tab: Tab }) {
       <BeneficiaryModal
         open={beneficiaryModalOpen}
         beneficiary={editingBeneficiary}
+        onCreateRule={(destinationId) => navigate('/rules', { state: { createRule: true, destinationType: 'beneficiary', destinationId } })}
         onClose={() => {
           setBeneficiaryModalOpen(false)
           setEditingBeneficiary(null)
         }}
       />
-
-      {viewingBeneficiary && (
-        <DestinationDialog
-          open
-          onClose={() => setViewingBeneficiary(null)}
-          title="Beneficiary details"
-          footer={
-            <DialogButton variant="secondary" onClick={() => setViewingBeneficiary(null)}>
-              Close
-            </DialogButton>
-          }
-        >
-          <dl className="space-y-4 text-[14px]">
-            {[
-              ['Recipient', viewingBeneficiary.name],
-              ['Bank', viewingBeneficiary.bank_name],
-              ['Account number', viewingBeneficiary.account_number],
-              ['Account name', viewingBeneficiary.account_name],
-              ['Category', categoryLabels[viewingBeneficiary.category] ?? titleCase(viewingBeneficiary.category)],
-              ['Narration', viewingBeneficiary.narration || '—'],
-              ['Added', formatDate(viewingBeneficiary.created_at)],
-            ].map(([label, value]) => (
-              <div key={label} className="flex items-start justify-between gap-6 border-b border-[#EAECF0] pb-3 last:border-0">
-                <dt className="text-[#6F7472]">{label}</dt>
-                <dd className="text-right font-medium text-[#171918]">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </DestinationDialog>
-      )}
 
       <DeleteDialog
         target={deleteTarget}
@@ -220,6 +191,8 @@ function WalletTab({
 }) {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'in' | 'out'>('all')
+  const [page, setPage] = useState(1)
+  const pageSize = 10
 
   // Fetch activity for every wallet; until transfers exist this is empty.
   const activityQueries = useQueries({
@@ -249,6 +222,8 @@ function WalletTab({
       })
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
   }, [activityQueries, filter, search, wallets])
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
+  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize)
 
   if (error) {
     return (
@@ -296,7 +271,10 @@ function WalletTab({
               <Search className="size-4 shrink-0 text-[#6F7472]" aria-hidden="true" />
               <input
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setPage(1)
+                }}
                 placeholder="Search"
                 aria-label="Search wallet activity"
                 className="min-w-0 flex-1 bg-transparent text-[13px] text-[#171918] outline-none placeholder:text-[#A0A5A3]"
@@ -309,7 +287,10 @@ function WalletTab({
                 { value: 'in', label: 'Money in' },
                 { value: 'out', label: 'Money out' },
               ]}
-              onChange={setFilter}
+              onChange={(value) => {
+                setFilter(value)
+                setPage(1)
+              }}
             />
           </div>
         </div>
@@ -326,13 +307,13 @@ function WalletTab({
               <span>Amount</span>
               <span aria-hidden="true" />
             </div>
-            {rows.map((row) => (
+            {pageRows.map((row) => (
               <div
                 key={`${row.id}-${row.wallet.id}`}
                 className="grid grid-cols-[28px_150px_minmax(0,1.2fr)_120px_190px_110px_120px_24px] items-center gap-3 border-b border-[#EFEFEF] px-4 py-3.5 text-[13px] last:border-0"
               >
                 <input type="checkbox" aria-label={`Select ${row.reference}`} className="size-4 accent-[#33A7F5]" />
-                <span className="tabular whitespace-nowrap text-[#555653]">{row.reference}</span>
+                <span className="tabular min-w-0 truncate whitespace-nowrap text-[#555653]" title={row.reference}>{row.reference}</span>
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="grid size-5 place-items-center rounded-full bg-[#EAF6FF] text-[#33A7F5]">
                     <WalletIcon className="size-3" aria-hidden="true" />
@@ -365,11 +346,11 @@ function WalletTab({
           </div>
         </div>
 
-        <div className="mt-4 flex items-center justify-between text-[12px] text-[#6F7472]">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#6F7472]">
           <span>
-            Showing {rows.length} of {rows.length} activity entries
+            Showing {pageRows.length} of {rows.length} activity entries
           </span>
-          <span className="text-[11px]">Wallet activity is recorded in the ledger.</span>
+          <Pagination page={page} pageCount={pageCount} onChange={setPage} />
         </div>
       </div>
     </>
@@ -399,6 +380,8 @@ function BeneficiaryTab({
 }) {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'active' | 'paused'>('all')
+  const [page, setPage] = useState(1)
+  const pageSize = 5
 
   const rows = useMemo(() => {
     const activeIds = new Set(rules.filter((rule) => rule.status === 'active').map((rule) => rule.beneficiary_id))
@@ -416,6 +399,8 @@ function BeneficiaryTab({
       )
     })
   }, [beneficiaries, filter, rules, search])
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
+  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize)
 
   const nextSplit = nextSalaryLabel(salaryDay)
 
@@ -436,7 +421,10 @@ function BeneficiaryTab({
             <Search className="size-4 shrink-0 text-[#6F7472]" aria-hidden="true" />
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setPage(1)
+              }}
               placeholder="Search"
               aria-label="Search beneficiaries"
               className="min-w-0 flex-1 bg-transparent text-[13px] text-[#171918] outline-none placeholder:text-[#A0A5A3]"
@@ -449,7 +437,10 @@ function BeneficiaryTab({
               { value: 'active', label: 'Active' },
               { value: 'paused', label: 'Paused' },
             ]}
-            onChange={setFilter}
+            onChange={(value) => {
+              setFilter(value)
+              setPage(1)
+            }}
           />
         </div>
       </div>
@@ -466,7 +457,7 @@ function BeneficiaryTab({
             <span className="text-right">Action</span>
           </div>
 
-          {rows.map((beneficiary) => (
+          {pageRows.map((beneficiary) => (
             <div
               key={beneficiary.id}
               className="grid grid-cols-[28px_minmax(0,1.1fr)_minmax(0,1fr)_140px_130px_120px_100px] items-center gap-3 border-b border-[#EFEFEF] px-4 py-4 text-[13px] last:border-0"
@@ -474,7 +465,7 @@ function BeneficiaryTab({
               <input type="checkbox" aria-label={`Select ${beneficiary.name}`} className="size-4 accent-[#33A7F5]" />
               <span className="truncate font-medium text-[#171918]">{beneficiary.name}</span>
               <span className="truncate text-[#171918]">{beneficiary.bank_name}</span>
-              <span className="tabular text-[#171918]">{beneficiary.account_number}</span>
+              <span className="tabular text-[#171918]">{maskAccountNumber(beneficiary.account_number)}</span>
               <span>
                 <span className="rounded-[6px] bg-[#F4F4F3] px-2 py-1 text-[11px] text-[#171918]">
                   {categoryLabels[beneficiary.category] ?? titleCase(beneficiary.category)}
@@ -513,11 +504,61 @@ function BeneficiaryTab({
         </div>
       </div>
 
-      <p className="mt-4 text-[12px] text-[#6F7472]">
-        Showing {rows.length} of {beneficiaries.length} activity entries
-      </p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#6F7472]">
+        <p>Showing {pageRows.length} of {rows.length} activity entries</p>
+        <Pagination page={page} pageCount={pageCount} onChange={setPage} />
+      </div>
     </div>
   )
+}
+
+function Pagination({ page, pageCount, onChange }: { page: number; pageCount: number; onChange: (page: number) => void }) {
+  if (pageCount <= 1) return null
+  const pages = Array.from({ length: Math.min(pageCount, 5) }, (_, index) => {
+    const first = Math.max(1, Math.min(page - 2, pageCount - 4))
+    return first + index
+  })
+
+  return (
+    <nav aria-label="Destination pages" className="flex items-center gap-1">
+      <button
+        type="button"
+        aria-label="Previous page"
+        disabled={page === 1}
+        onClick={() => onChange(page - 1)}
+        className="grid size-8 place-items-center rounded-full text-[#6F7472] hover:bg-white disabled:opacity-40"
+      >
+        <ChevronLeft className="size-4" aria-hidden="true" />
+      </button>
+      {pages.map((pageNumber) => (
+        <button
+          key={pageNumber}
+          type="button"
+          aria-label={`Page ${pageNumber}`}
+          aria-current={pageNumber === page ? 'page' : undefined}
+          onClick={() => onChange(pageNumber)}
+          className={`grid size-8 place-items-center rounded-full text-[12px] ${pageNumber === page ? 'bg-black text-white' : 'text-[#171918] hover:bg-white'}`}
+        >
+          {pageNumber}
+        </button>
+      ))}
+      {pageCount > pages[pages.length - 1] && <span className="px-1 text-[#171918]">… {pageCount}</span>}
+      <button
+        type="button"
+        aria-label="Next page"
+        disabled={page === pageCount}
+        onClick={() => onChange(page + 1)}
+        className="grid size-8 place-items-center rounded-full bg-[#F2F2F2] text-[#171918] hover:bg-[#E9E9E9] disabled:opacity-40"
+      >
+        <ChevronRight className="size-4" aria-hidden="true" />
+      </button>
+    </nav>
+  )
+}
+
+function maskAccountNumber(value: string) {
+  if (value.includes('*')) return value
+  return `*****${value.slice(-4)}`
 }
 
 function DeleteDialog({

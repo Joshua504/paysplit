@@ -34,6 +34,10 @@ migrate-status: ## Show applied and pending migrations
 providercheck: ## Verify provider credentials and sandbox reachability (ARGS="...")
 	cd $(API_DIR) && go run ./cmd/providercheck $(ARGS)
 
+.PHONY: seed-admin
+seed-admin: ## Create or update an admin user (ARGS="-email ... -name ... -password ...")
+	cd $(API_DIR) && go run ./cmd/admin $(ARGS)
+
 .PHONY: test
 test: ## Run all tests
 	cd $(API_DIR) && go test ./...

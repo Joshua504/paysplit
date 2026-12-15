@@ -98,6 +98,10 @@ export function listBeneficiaries() {
   return apiFetch<{ beneficiaries: Beneficiary[] }>('/beneficiaries')
 }
 
+export function getBeneficiary(id: string) {
+  return apiFetch<{ beneficiary: Beneficiary }>(`/beneficiaries/${id}`)
+}
+
 export function createBeneficiary(input: {
   name: string
   category: string

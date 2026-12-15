@@ -1,7 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
+  ChevronLeft,
+  ChevronRight,
   CirclePause,
   CirclePlay,
   Pencil,
@@ -9,6 +11,8 @@ import {
   Search,
   SlidersHorizontal,
   Trash2,
+  UsersRound,
+  Wallet as WalletIcon,
 } from 'lucide-react'
 import { TopNav } from '@/features/dashboard/TopNav'
 import { ApiError } from '@/lib/api'
@@ -34,19 +38,25 @@ import {
   DestinationField,
   DestinationSelect,
   EmptyPanel,
-  formatDate,
+  formatDateTime,
   PillTabs,
 } from '@/features/destinations/ui'
 
 const ruleColors = ['#33A7F5', '#33F5F1', '#171918', '#0C466D', '#8A38F5', '#FC4F24', '#0F9523', '#E7B54A']
+type RuleDestination = { type: 'wallet' | 'beneficiary'; id: string }
+type RuleRouteState = { createRule?: boolean; destinationType?: 'wallet' | 'beneficiary'; destinationId?: string }
 
 export function RulesPage() {
   const queryClient = useQueryClient()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Rule | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Rule | null>(null)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'active' | 'paused' | 'draft'>('all')
+  const [page, setPage] = useState(0)
+  const [selectedRules, setSelectedRules] = useState<string[]>([])
 
   const rulesQuery = useQuery({ queryKey: ['rules'], queryFn: async () => (await listRules()).rules })
   const incomeQuery = useQuery({ queryKey: ['income-profile'], queryFn: getIncomeProfile })
@@ -60,6 +70,10 @@ export function RulesPage() {
   const wallets = walletsQuery.data ?? []
   const beneficiaries = beneficiariesQuery.data ?? []
   const baseline = incomeQuery.data?.income_profile?.monthly_amount ?? 0
+  const routeState = location.state as RuleRouteState | null
+  const routeDestination = routeState?.createRule && routeState.destinationType && routeState.destinationId
+    ? { type: routeState.destinationType, id: routeState.destinationId }
+    : null
 
   const activeRules = useMemo(() => rules.filter((rule) => rule.status === 'active'), [rules])
   const allocated = activeRules.reduce((sum, rule) => sum + allocationOf(rule, baseline), 0)
@@ -79,6 +93,9 @@ export function RulesPage() {
       )
     })
   }, [filter, rules, search])
+  const pageSize = 5
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
+  const visibleRows = rows.slice(page * pageSize, (page + 1) * pageSize)
 
   const openCreate = () => {
     setEditing(null)
@@ -106,12 +123,6 @@ export function RulesPage() {
             </p>
           </div>
           <div className="flex items-center gap-2.5">
-            <Link
-              to="/splits"
-              className="flex h-10 items-center gap-1.5 rounded-[10px] border border-[#D0D5DD] bg-white px-4 text-[14px] font-medium text-[#344054] transition-colors hover:bg-[#F9FAFB]"
-            >
-              Run history
-            </Link>
             <button
               type="button"
               onClick={openCreate}
@@ -126,7 +137,7 @@ export function RulesPage() {
 
       <div className="mx-auto mt-5 w-full max-w-[1440px] px-5 pb-12">
         <section className="rounded-[32px] border border-[#E4E4E4] bg-white p-5 sm:p-6">
-          <div className="rounded-[20px] border border-[#E4E4E4] bg-[#FBFDFF] p-5">
+          <div className="rounded-[20px] bg-gradient-to-b from-[#EAF6FF] to-white p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-[12px] text-[#555653]">Monthly Salary Baseline</p>
@@ -153,7 +164,7 @@ export function RulesPage() {
                 </span>
                 <span className="text-[#696969]">{formatNairaWhole(remainder)} unallocated</span>
               </div>
-              <div className="mt-2 flex h-[26px] w-full overflow-hidden rounded-[8px] bg-[#ECECEC]">
+              <div className="mt-2 flex h-[18px] w-full overflow-hidden rounded-full bg-[#ECECEC]">
                 {baseline > 0 &&
                   activeRules.map((rule, index) => {
                     const amount = allocationOf(rule, baseline)
@@ -166,6 +177,7 @@ export function RulesPage() {
                           width: `${(amount / baseline) * 100}%`,
                           backgroundColor: ruleColors[index % ruleColors.length],
                         }}
+                        className="shrink-0"
                       />
                     )
                   })}
@@ -197,9 +209,12 @@ export function RulesPage() {
                   <Search className="size-4 shrink-0 text-[#6F7472]" aria-hidden="true" />
                   <input
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search rules"
+                    placeholder="Search"
                     aria-label="Search rules"
+                    onChange={(event) => {
+                      setSearch(event.target.value)
+                      setPage(0)
+                    }}
                     className="min-w-0 flex-1 bg-transparent text-[13px] text-[#171918] outline-none placeholder:text-[#A0A5A3]"
                   />
                 </label>
@@ -209,51 +224,61 @@ export function RulesPage() {
                     { value: 'all', label: 'All' },
                     { value: 'active', label: 'Active' },
                     { value: 'paused', label: 'Paused' },
-                    { value: 'draft', label: 'Draft' },
                   ]}
-                  onChange={setFilter}
+                  onChange={(next) => {
+                    setFilter(next)
+                    setPage(0)
+                  }}
+                  className="[&_button]:h-7 [&_button]:px-3 [&_button]:text-[12px]"
                 />
               </div>
             </div>
 
             <div className="mt-4 overflow-x-auto rounded-[16px] bg-white">
-              <div className="min-w-[1000px]">
-                <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_110px_100px_120px_130px_120px_120px] items-center gap-3 border-b border-[#E4E4E4] bg-[#F9F9F9] px-4 py-3 text-[12px] text-[#555653]">
+              <div className="min-w-[900px]">
+                <div className="grid grid-cols-[28px_minmax(0,1.2fr)_minmax(0,1.2fr)_110px_145px_145px_76px] items-center gap-2 border-b border-[#E4E4E4] bg-[#F9F9F9] px-3 py-3 text-[11px] text-[#6F7472] sm:px-4">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all rules"
+                    checked={visibleRows.length > 0 && visibleRows.every((rule) => selectedRules.includes(rule.id))}
+                    onChange={(event) => setSelectedRules((current) => event.target.checked
+                      ? Array.from(new Set([...current, ...visibleRows.map((rule) => rule.id)]))
+                      : current.filter((id) => !visibleRows.some((rule) => rule.id === id)))}
+                    className="size-3.5 accent-[#33A7F5]"
+                  />
                   <span>Rule Name</span>
                   <span>Destination</span>
-                  <span>Condition</span>
                   <span>Method</span>
-                  <span>Priority</span>
                   <span>Date Created</span>
-                  <span>Allocated</span>
+                  <span>Allocated This Month</span>
                   <span className="text-right">Action</span>
                 </div>
 
-                {rows.map((rule) => (
+                {visibleRows.map((rule) => (
                   <div
                     key={rule.id}
-                    className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_110px_100px_120px_130px_120px_120px] items-center gap-3 border-b border-[#EFEFEF] px-4 py-4 text-[13px] last:border-0"
+                    className="grid grid-cols-[28px_minmax(0,1.2fr)_minmax(0,1.2fr)_110px_145px_145px_76px] items-center gap-2 border-b border-[#EFEFEF] px-3 py-3 text-[12px] last:border-0 sm:px-4"
                   >
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${rule.name}`}
+                      checked={selectedRules.includes(rule.id)}
+                      onChange={(event) => setSelectedRules((current) => event.target.checked
+                        ? [...current, rule.id]
+                        : current.filter((id) => id !== rule.id))}
+                      className="size-3.5 accent-[#33A7F5]"
+                    />
                     <span className="flex min-w-0 items-center gap-2">
-                      <span
-                        className={cn(
-                          'size-2.5 shrink-0 rounded-full',
-                          rule.status === 'active' ? 'bg-[#0F9523]' : rule.status === 'paused' ? 'bg-[#E7B54A]' : 'bg-[#A0A5A3]',
-                        )}
-                      />
                       <span className="truncate font-medium text-[#171918]">{rule.name}</span>
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-[#171918]">{rule.destination_name}</span>
-                      <span className="block text-[11px] capitalize text-[#6F7472]">{rule.destination_type}</span>
                     </span>
-                    <span className="text-[#171918]">Every inflow</span>
                     <span className="text-[#171918]">
                       {rule.method === 'percentage' ? `${rule.value / 100}%` : formatNairaWhole(rule.value)}
                     </span>
-                    <span className="text-[#171918]">{rule.priority}</span>
-                    <span className="whitespace-nowrap text-[#171918]">{formatDate(rule.created_at)}</span>
-                    <span className="font-medium text-[#171918]">
+                    <span className="whitespace-nowrap text-[#303330]">{formatDateTime(rule.created_at)}</span>
+                    <span className="font-semibold text-[#171918]">
                       {rule.status === 'active' ? formatNairaWhole(allocationOf(rule, baseline)) : '—'}
                     </span>
                     <span className="flex items-center justify-end gap-2.5 text-[#6F7472]">
@@ -317,22 +342,47 @@ export function RulesPage() {
               )}
             </div>
 
-            <p className="mt-4 text-[12px] text-[#6F7472]">
-              Showing {rows.length} of {rules.length} rules
-            </p>
+            <div className="mt-3 flex items-center justify-between text-[11px] text-[#808080]">
+              <p>Showing {visibleRows.length} of {rows.length} activity entries</p>
+              {pageCount > 1 && (
+                <nav aria-label="Split rule pages" className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Previous page"
+                    disabled={page === 0}
+                    onClick={() => setPage((current) => Math.max(0, current - 1))}
+                    className="grid size-7 place-items-center rounded-full text-[#6F7472] hover:bg-white disabled:opacity-40"
+                  >
+                    <ChevronLeft className="size-4" aria-hidden="true" />
+                  </button>
+                  <span>{page + 1} / {pageCount}</span>
+                  <button
+                    type="button"
+                    aria-label="Next page"
+                    disabled={page >= pageCount - 1}
+                    onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
+                    className="grid size-7 place-items-center rounded-full bg-[#F2F2F2] text-[#171918] hover:bg-[#E9E9E9] disabled:opacity-40"
+                  >
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </button>
+                </nav>
+              )}
+            </div>
           </div>
         </section>
       </div>
 
       <RuleModal
-        open={modalOpen}
+        open={modalOpen || Boolean(routeDestination)}
         rule={editing}
         wallets={wallets}
         beneficiaries={beneficiaries}
         baseline={baseline}
+        initialDestination={routeDestination}
         onClose={() => {
           setModalOpen(false)
           setEditing(null)
+          if (routeDestination) navigate(location.pathname, { replace: true, state: null })
         }}
       />
 
@@ -385,6 +435,7 @@ function RuleModal({
   wallets,
   beneficiaries,
   baseline,
+  initialDestination,
   onClose,
 }: {
   open: boolean
@@ -392,16 +443,17 @@ function RuleModal({
   wallets: Wallet[]
   beneficiaries: Beneficiary[]
   baseline: number
+  initialDestination: RuleDestination | null
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
   const [name, setName] = useState(rule?.name ?? '')
-  const [priority, setPriority] = useState(String(rule?.priority ?? 1))
+  const [priority, setPriority] = useState(String(rule?.priority ?? 10))
   const [destinationType, setDestinationType] = useState<'wallet' | 'beneficiary'>(
-    rule?.destination_type ?? (wallets.length ? 'wallet' : 'beneficiary'),
+    rule?.destination_type ?? initialDestination?.type ?? (wallets.length ? 'wallet' : 'beneficiary'),
   )
   const [destinationId, setDestinationId] = useState(
-    rule?.wallet_id ?? rule?.beneficiary_id ?? wallets[0]?.id ?? beneficiaries[0]?.id ?? '',
+    rule?.wallet_id ?? rule?.beneficiary_id ?? initialDestination?.id ?? wallets[0]?.id ?? beneficiaries[0]?.id ?? '',
   )
   const [method, setMethod] = useState<'percentage' | 'fixed'>(rule?.method ?? 'percentage')
   const [value, setValue] = useState(
@@ -411,13 +463,13 @@ function RuleModal({
   const [error, setError] = useState('')
   const [lastKey, setLastKey] = useState('')
 
-  const key = `${open}-${rule?.id ?? 'new'}`
+  const key = `${open}-${rule?.id ?? 'new'}-${initialDestination?.type ?? ''}-${initialDestination?.id ?? ''}`
   if (key !== lastKey) {
     setLastKey(key)
     setName(rule?.name ?? '')
-    setPriority(String(rule?.priority ?? 1))
-    setDestinationType(rule?.destination_type ?? (wallets.length ? 'wallet' : 'beneficiary'))
-    setDestinationId(rule?.wallet_id ?? rule?.beneficiary_id ?? wallets[0]?.id ?? beneficiaries[0]?.id ?? '')
+    setPriority(String(rule?.priority ?? 10))
+    setDestinationType(rule?.destination_type ?? initialDestination?.type ?? (wallets.length ? 'wallet' : 'beneficiary'))
+    setDestinationId(rule?.wallet_id ?? rule?.beneficiary_id ?? initialDestination?.id ?? wallets[0]?.id ?? beneficiaries[0]?.id ?? '')
     setMethod(rule?.method ?? 'percentage')
     setValue(rule ? (rule.method === 'percentage' ? String(rule.value / 100) : koboToPlain(rule.value)) : '')
     setActivate(rule ? rule.status === 'active' : true)
@@ -474,73 +526,105 @@ function RuleModal({
       open={open}
       onClose={onClose}
       title={rule ? 'Edit Split Rule' : 'Create Split Rule'}
+      description="Configure automatic distribution of incoming funds according to your preferences."
+      className="max-w-[454px] rounded-[14px]"
+      footerClassName="!flex-col !gap-0 !px-4 !py-4"
       footer={
-        <>
-          <DialogButton variant="secondary" onClick={onClose}>
-            Cancel
-          </DialogButton>
-          <DialogButton
-            loading={mutation.isPending}
-            disabled={!rule && options.length === 0}
-            onClick={() => {
-              setError('')
-              mutation.mutate()
-            }}
-          >
-            {rule ? 'Save changes' : activate ? 'Create & activate' : 'Save as draft'}
-          </DialogButton>
-        </>
+        <DialogButton
+          loading={mutation.isPending}
+          disabled={!rule && options.length === 0}
+          onClick={() => {
+            setError('')
+            mutation.mutate()
+          }}
+          className="h-[40px] w-full flex-none rounded-[9px] text-[12px]"
+        >
+          {rule ? 'Save changes' : activate ? 'Activate Split Rule' : 'Save as draft'}
+        </DialogButton>
       }
     >
-      <div className="space-y-5">
-        <div className="grid gap-5 sm:grid-cols-2">
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
           <DestinationField
             label="Rule Name *"
-            placeholder="e.g Emergency savings"
+            placeholder="e.g Payment for gbese"
             value={name}
             onChange={(event) => setName(event.target.value)}
+            className="!mt-1 !h-[40px] !rounded-[9px] !px-3 !text-[12px]"
           />
-          <DestinationField
-            label="Priority"
-            placeholder="1"
-            inputMode="numeric"
-            maxLength={2}
-            value={priority}
-            onChange={(event) => setPriority(event.target.value.replace(/\D/g, '').slice(0, 2))}
-            hint="1 runs first, up to 10."
-          />
+          <label className="block">
+            <span className="text-[12px] font-medium text-[#344054]">Priority</span>
+            <select
+              aria-label="Priority"
+              value={priority}
+              onChange={(event) => setPriority(event.target.value)}
+              className="mt-1 h-[40px] w-full rounded-[9px] border border-[#D0D5DD] bg-white px-3 text-[12px] text-[#171918] outline-none focus:border-[#33A7F5] focus:ring-2 focus:ring-[#33A7F5]/15"
+            >
+              {Array.from({ length: 10 }, (_, index) => String(index + 1)).map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          </label>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <DestinationSelect
-            label="Destination Type *"
-            value={destinationType}
-            disabled={Boolean(rule)}
-            onChange={(event) => {
-              const next = event.target.value as 'wallet' | 'beneficiary'
-              setDestinationType(next)
-              setDestinationId((next === 'wallet' ? wallets : beneficiaries)[0]?.id ?? '')
-            }}
-          >
-            <option value="wallet">Wallet</option>
-            <option value="beneficiary">Beneficiary</option>
-          </DestinationSelect>
+        <div>
+          <p className="mb-2 text-[12px] font-medium text-[#344054]">Destination Type *</p>
+          <div role="group" aria-label="Destination Type" className="grid grid-cols-2 gap-2">
+            {([
+              { type: 'wallet' as const, label: 'Move to Wallet', description: 'Internal budget, savings account', icon: WalletIcon },
+              { type: 'beneficiary' as const, label: 'Send to Beneficiary', description: 'External bank payout', icon: UsersRound },
+            ]).map(({ type, label, description, icon: Icon }) => {
+              const selected = destinationType === type
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={Boolean(rule)}
+                  onClick={() => {
+                    setDestinationType(type)
+                    setDestinationId((type === 'wallet' ? wallets : beneficiaries)[0]?.id ?? '')
+                  }}
+                  className={cn(
+                    'flex min-h-[44px] min-w-0 items-center gap-2 rounded-[10px] border px-2.5 py-1.5 text-left disabled:cursor-not-allowed',
+                    selected ? 'border-[#171918] bg-white' : 'border-[#EAECF0] bg-white hover:border-[#D0D5DD]',
+                  )}
+                >
+                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#F0F0F0] text-[#555653]">
+                    <Icon className="size-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[10px] font-medium text-[#171918]">{label}</span>
+                    <span className="block truncate text-[9px] text-[#8A8A8A]">{description}</span>
+                  </span>
+                  <span className={cn('grid size-4 shrink-0 place-items-center rounded-full border', selected ? 'border-[#171918]' : 'border-[#D0D5DD')}>
+                    {selected && <span className="size-2 rounded-full bg-[#171918]" />}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div>
           <DestinationSelect
             label={destinationType === 'wallet' ? 'Select Wallet *' : 'Select Beneficiary *'}
             value={destinationId}
             disabled={Boolean(rule)}
             onChange={(event) => setDestinationId(event.target.value)}
+            className="!mt-1 !h-[40px] !rounded-[9px] !px-3 !text-[12px]"
           >
+            {!destinationId && <option value="">Select a destination</option>}
             {options.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name}
+                {item.name}{'name' in item && 'balance' in item ? ` (current bal: ${formatNairaWhole(item.balance)})` : ''}
               </option>
             ))}
           </DestinationSelect>
         </div>
 
         {options.length === 0 && (
-          <p className="rounded-lg bg-[#FFF6DB] px-3 py-2 text-[12px] text-[#8A5A00]">
+          <p className="rounded-lg bg-[#FFF6DB] px-3 py-2 text-[11px] text-[#8A5A00]">
             Add a {destinationType} on the Destinations page first.{' '}
             <Link to={destinationType === 'wallet' ? '/wallets' : '/beneficiaries'} className="font-semibold underline">
               Go to Destinations
@@ -548,52 +632,45 @@ function RuleModal({
           </p>
         )}
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <DestinationSelect
-            label="Allocation Method *"
-            value={method}
-            onChange={(event) => setMethod(event.target.value as 'percentage' | 'fixed')}
-          >
-            <option value="percentage">Percentage</option>
-            <option value="fixed">Fix Amount</option>
-          </DestinationSelect>
+        <div>
+          <p className="mb-2 text-[12px] font-medium text-[#344054]">Allocation Method &amp; Value *</p>
+          <div className="mb-2 inline-flex rounded-[9px] bg-[#F4F4F3] p-1">
+            <button
+              type="button"
+              aria-pressed={method === 'fixed'}
+              onClick={() => setMethod('fixed')}
+              className={cn('h-6 rounded-[7px] px-3 text-[10px]', method === 'fixed' ? 'bg-white font-medium text-[#171918] shadow-sm' : 'text-[#8A8A8A]')}
+            >
+              Fix Amount (₦)
+            </button>
+            <button
+              type="button"
+              aria-pressed={method === 'percentage'}
+              onClick={() => setMethod('percentage')}
+              className={cn('h-6 rounded-[7px] px-3 text-[10px]', method === 'percentage' ? 'bg-white font-medium text-[#171918] shadow-sm' : 'text-[#8A8A8A]')}
+            >
+              Percentage (%)
+            </button>
+          </div>
           <DestinationField
             label={method === 'percentage' ? 'Percentage of Salary' : 'Amount (₦)'}
-            placeholder={method === 'percentage' ? 'e.g 20' : 'e.g 50,000'}
+            placeholder={method === 'percentage' ? 'e.g 20%' : 'e.g ₦30,000'}
             inputMode="decimal"
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            hint={
-              baseline > 0 && value
-                ? `About ${formatNairaWhole(
-                    method === 'percentage' ? Math.floor((baseline * Number(value)) / 100) : parseNairaToKobo(value) ?? 0,
-                  )} per salary`
-                : undefined
-            }
+            className="!mt-0 !h-[40px] !rounded-[9px] !px-3 !text-[12px]"
           />
+          {baseline > 0 && value && (
+            <p className="mt-1 text-[10px] text-[#6F7472]">
+              About {formatNairaWhole(method === 'percentage'
+                ? Math.floor((baseline * Number(value)) / 100)
+                : parseNairaToKobo(value) ?? 0)} per salary
+            </p>
+          )}
         </div>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <DestinationSelect label="Qualifying Inflow" value="every" disabled onChange={() => undefined}>
-            <option value="every">Every eligible inflow</option>
-          </DestinationSelect>
-          <DestinationSelect label="Execution Mode" value="instant" disabled onChange={() => undefined}>
-            <option value="instant">As money comes in</option>
-          </DestinationSelect>
-        </div>
-
-        <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-[#344054]">
-          <input
-            type="checkbox"
-            checked={activate}
-            onChange={(event) => setActivate(event.target.checked)}
-            className="size-4 rounded border-[#D0D5DD] accent-[#33A7F5]"
-          />
-          Activate this rule immediately
-        </label>
 
         {error && (
-          <p role="alert" className="rounded-lg bg-[#FFEDE8] px-3 py-2 text-[12px] text-[#C94830]">
+          <p role="alert" className="rounded-lg bg-[#FFEDE8] px-3 py-2 text-[11px] text-[#C94830]">
             {error}
           </p>
         )}

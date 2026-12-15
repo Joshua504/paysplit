@@ -2,6 +2,13 @@
 .env
 .env.*
 !.env.example
+.envrc
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
 
 # Dependencies
 node_modules/

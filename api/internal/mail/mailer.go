@@ -68,6 +68,20 @@ func (m *Mailer) SendPasswordReset(ctx context.Context, to, firstName, link stri
 	return m.send(ctx, to, subject, text, body)
 }
 
+// SendNotification sends a generic transactional notification to a verified
+// user, used by the salary and transfer notifications in Phase 6.
+func (m *Mailer) SendNotification(ctx context.Context, to, firstName, subject, text string) error {
+	if !m.cfg.IsProduction() {
+		m.log.Info("development notification", "email", to, "subject", subject)
+	}
+	body := fmt.Sprintf(`
+		<p style="margin:0 0 16px">Hi %s,</p>
+		<p style="margin:0 0 24px">%s</p>
+		<p style="margin:0;color:#555653;font-size:13px">You can change your notification preferences in PaySplit settings.</p>`,
+		html.EscapeString(firstName), html.EscapeString(text))
+	return m.send(ctx, to, subject, text, body)
+}
+
 func (m *Mailer) send(ctx context.Context, to, subject, text, body string) error {
 	if m.sendpulse == nil && m.mailgun == nil && m.brevo == nil {
 		if m.cfg.IsProduction() {

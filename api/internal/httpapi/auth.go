@@ -161,7 +161,7 @@ func (s *Server) verifyEmail(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var userID string
 	var verified bool
-	err := s.db.QueryRow(ctx, `SELECT id::text, email_verified_at IS NOT NULL FROM users WHERE lower(email) = lower($1)`, email).Scan(&userID, &verified)
+	err := s.db.QueryRow(ctx, `SELECT id::text, email_verified_at IS NOT NULL FROM users WHERE lower(email) = lower($1) AND status = 'active'`, email).Scan(&userID, &verified)
 	if errors.Is(err, pgx.ErrNoRows) {
 		Error(w, r, http.StatusUnprocessableEntity, "invalid_code", "That code is not valid or has expired.", nil)
 		return
@@ -282,7 +282,7 @@ func (s *Server) resendVerification(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var userID, firstName string
 	var verified bool
-	err := s.db.QueryRow(ctx, `SELECT id::text, first_name, email_verified_at IS NOT NULL FROM users WHERE lower(email) = lower($1)`, email).
+	err := s.db.QueryRow(ctx, `SELECT id::text, first_name, email_verified_at IS NOT NULL FROM users WHERE lower(email) = lower($1) AND status = 'active'`, email).
 		Scan(&userID, &firstName, &verified)
 	if err == nil && !verified {
 		code, codeErr := auth.NewOTP()
@@ -371,6 +371,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setSessionCookie(w, rawToken, expires)
 	s.limiter.Reset("login:email:" + email)
+	s.writeAudit(ctx, r, "user", userID, "user_login", "user", userID, nil)
 
 	user, err := s.userByID(ctx, s.db, userID)
 	if err != nil {
@@ -517,6 +518,7 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		Error(w, r, http.StatusInternalServerError, "internal_error", "Could not reset your password.", nil)
 		return
 	}
+	s.writeAudit(ctx, r, "user", userID, "user_password_reset", "user", userID, nil)
 
 	w.WriteHeader(http.StatusNoContent)
 }

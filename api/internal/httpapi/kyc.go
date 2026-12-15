@@ -222,9 +222,14 @@ func (s *Server) submitIdentity(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !result.Matched {
+		s.writeAudit(ctx, r, "user", user.ID, "kyc_identity_mismatch", "user", user.ID, map[string]any{"method": method, "masked": masked})
+		s.notifyUser(ctx, user.ID, "kyc-mismatch:"+time.Now().UTC().Format("20060102150405"),
+			"kyc_action_required", "Identity verification needs attention", failureReason,
+			"Action required on your PaySplit verification", failureReason)
 		Error(w, r, http.StatusUnprocessableEntity, "kyc_mismatch", failureReason, map[string]string{"identifier": "Check the number and your profile name."})
 		return
 	}
+	s.writeAudit(ctx, r, "user", user.ID, "kyc_identity_matched", "user", user.ID, map[string]any{"method": method, "masked": masked})
 	JSON(w, r, http.StatusOK, map[string]any{
 		"status":    status,
 		"next_step": "liveness",
@@ -355,6 +360,21 @@ func (s *Server) submitLiveness(w http.ResponseWriter, r *http.Request) {
 		s.logRequestError(r, err, "commit liveness failed")
 		Error(w, r, http.StatusInternalServerError, "internal_error", "Could not save the liveness result.", nil)
 		return
+	}
+
+	s.writeAudit(ctx, r, "user", user.ID, "kyc_liveness_"+livenessStatus, "user", user.ID, map[string]any{
+		"status": newStatus, "method": method, "probability": result.Probability,
+	})
+	if newStatus == "approved" {
+		s.notifyUser(ctx, user.ID, "kyc-approved:"+verificationID,
+			"kyc_approved", "Identity approved",
+			"Your identity is verified. You can now provision your salary account and run splits.",
+			"Your PaySplit identity is approved",
+			"Your identity verification is complete. Sign in to set up your salary account and split rules.")
+	} else {
+		s.notifyUser(ctx, user.ID, "kyc-liveness-failed:"+verificationID+":"+time.Now().UTC().Format("150405"),
+			"kyc_action_required", "Liveness check needs another try", failureReason,
+			"Action required on your PaySplit verification", failureReason)
 	}
 
 	JSON(w, r, http.StatusOK, map[string]any{

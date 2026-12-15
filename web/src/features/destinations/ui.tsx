@@ -18,12 +18,12 @@ import { formatNairaWhole } from '@/lib/money'
 import type { Accent, Wallet } from './api'
 
 export const accentStyles: Record<Accent, { card: string; icon: string }> = {
-  green: { card: 'bg-[#EEF5F0]', icon: 'bg-[#0F9523]' },
-  orange: { card: 'bg-[#FFEDE8]', icon: 'bg-[#FC4F24]' },
-  purple: { card: 'bg-[#F0E5FF]', icon: 'bg-[#8A38F5]' },
-  blue: { card: 'bg-[#EAF6FF]', icon: 'bg-[#33A7F5]' },
-  gold: { card: 'bg-[#FFF6DB]', icon: 'bg-[#E7B54A]' },
-  red: { card: 'bg-[#FDECEB]', icon: 'bg-[#E65D48]' },
+  green: { card: 'bg-gradient-to-b from-[#E9FBEF] to-white', icon: 'bg-[#0F9523]' },
+  orange: { card: 'bg-gradient-to-b from-[#FFECE7] to-white', icon: 'bg-[#FC4F24]' },
+  purple: { card: 'bg-gradient-to-b from-[#F0E5FF] to-white', icon: 'bg-[#8A38F5]' },
+  blue: { card: 'bg-gradient-to-b from-[#EAF6FF] to-white', icon: 'bg-[#33A7F5]' },
+  gold: { card: 'bg-gradient-to-b from-[#FFF6DB] to-white', icon: 'bg-[#E7B54A]' },
+  red: { card: 'bg-gradient-to-b from-[#FDECEB] to-white', icon: 'bg-[#E65D48]' },
 }
 
 const categoryIcons: Record<string, LucideIcon> = {
@@ -77,7 +77,7 @@ export function formatDateTime(value: string) {
 export function StripedProgress({ percent }: { percent: number }) {
   const pct = Math.min(100, Math.max(0, Math.round(percent)))
   return (
-    <div className="relative h-[18px] w-full rounded-full bg-[#E4E4E4]">
+    <div className="relative h-[26px] w-full rounded-full bg-[#E4E4E4]">
       <div
         className="absolute inset-y-0 left-0 rounded-full"
         style={{
@@ -87,8 +87,8 @@ export function StripedProgress({ percent }: { percent: number }) {
         }}
       />
       <span
-        className="absolute top-1/2 size-[22px] -translate-y-1/2 rounded-full border border-black/10 bg-white shadow-[0_2px_6px_rgba(0,0,0,0.25)]"
-        style={{ left: `calc(${pct}% - 11px)` }}
+        className="absolute top-1/2 size-[40px] -translate-y-1/2 rounded-full border border-black/70 bg-white/70"
+        style={{ left: `calc(${pct}% - 20px)` }}
         aria-hidden="true"
       />
     </div>
@@ -99,23 +99,23 @@ export function WalletCard({ wallet }: { wallet: Wallet }) {
   const accent = accentStyles[wallet.accent_color ?? 'green'] ?? accentStyles.green
   const percent = wallet.target_amount ? (wallet.balance / wallet.target_amount) * 100 : 0
   return (
-    <div className={cn('flex min-h-[289px] flex-col rounded-[20px] p-[28px]', accent.card)}>
+    <div className={cn('flex min-h-[282px] flex-col rounded-[20px] p-[28px]', accent.card)}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className={cn('grid size-11 place-items-center rounded-[9px] text-white', accent.icon)}>
             {createElement(categoryIcon(wallet.category), { className: 'size-5', 'aria-hidden': true })}
           </span>
           <div>
-            <p className="text-[19px] font-semibold leading-tight text-[#171918]">{wallet.name}</p>
+            <p className="text-[17px] font-medium leading-tight text-[#171918]">{wallet.name}</p>
             <p className="mt-0.5 text-[12px] text-[#555653]">{categoryLabels[wallet.category] ?? titleCase(wallet.category)}</p>
           </div>
         </div>
-        <p className="tabular text-[26px] font-semibold tracking-[-0.02em] text-[#171918]">
+        <p className="tabular text-[28px] font-medium tracking-[-0.02em] text-[#171918]">
           {formatNairaWhole(wallet.balance)}
         </p>
       </div>
 
-      <div className="mt-auto pt-10">
+      <div className="mt-auto pt-8">
         <div className="flex items-center justify-between text-[13px] text-[#171918]">
           <span>Target: {wallet.target_amount ? formatNairaWhole(wallet.target_amount) : 'No target'}</span>
           {wallet.target_amount && <span className="font-semibold">{Math.round(percent)}%</span>}
@@ -247,14 +247,20 @@ export function DestinationDialog({
   open,
   onClose,
   title,
+  description,
   children,
   footer,
+  className,
+  footerClassName,
 }: {
   open: boolean
   onClose: () => void
   title: string
+  description?: string
   children: ReactNode
   footer?: ReactNode
+  className?: string
+  footerClassName?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
 
@@ -283,10 +289,11 @@ export function DestinationDialog({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
-      className="m-auto w-[calc(100vw-2rem)] max-w-[678px] rounded-[20px] border border-[#E4E4E4] bg-white p-0 text-[#171918] shadow-[0_30px_80px_-24px_rgba(0,0,0,0.5)]"
+      className={cn('m-auto w-[calc(100vw-2rem)] max-w-[678px] rounded-[20px] border border-[#E4E4E4] bg-white p-0 text-[#171918] shadow-[0_30px_80px_-24px_rgba(0,0,0,0.5)]', className)}
     >
-      <div className="relative border-b border-[#EAECF0] px-6 py-6 text-center">
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em]">{title}</h2>
+      <div className={cn('relative border-b border-[#EAECF0] px-6 py-6 text-center', description && 'px-4 py-4')}>
+        <h2 className={cn('text-[22px] font-semibold tracking-[-0.01em]', description && 'text-[17px]')}>{title}</h2>
+        {description && <p className="mt-1 text-[11px] text-[#727A90]">{description}</p>}
         <button
           type="button"
           onClick={onClose}
@@ -296,8 +303,12 @@ export function DestinationDialog({
           <X className="size-5" aria-hidden="true" />
         </button>
       </div>
-      <div className="max-h-[70vh] overflow-y-auto px-6 py-6">{children}</div>
-      {footer && <div className="flex flex-col gap-4 border-t border-[#EAECF0] px-6 py-6 sm:flex-row">{footer}</div>}
+      <div className={cn('max-h-[70vh] overflow-y-auto px-6 py-5', description && 'px-4 py-4')}>{children}</div>
+      {footer && (
+        <div className={cn('flex flex-col gap-3 border-t border-[#EAECF0] px-6 py-5 sm:flex-row', footerClassName)}>
+          {footer}
+        </div>
+      )}
     </dialog>
   )
 }

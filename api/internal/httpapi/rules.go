@@ -206,6 +206,7 @@ func (s *Server) updateRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rule, _ = s.ruleByID(r.Context(), id, user.ID)
+	s.writeAudit(r.Context(), r, "user", user.ID, "rule_update", "split_rule", id, nil)
 	JSON(w, r, http.StatusOK, map[string]any{"rule": rule})
 }
 
@@ -268,6 +269,7 @@ func (s *Server) setRuleStatus(w http.ResponseWriter, r *http.Request, status st
 		return
 	}
 	rule, _ = s.ruleByID(r.Context(), id, user.ID)
+	s.writeAudit(r.Context(), r, "user", user.ID, "rule_"+status, "split_rule", id, nil)
 	JSON(w, r, http.StatusOK, map[string]any{"rule": rule})
 }
 
@@ -289,6 +291,7 @@ func (s *Server) deleteRule(w http.ResponseWriter, r *http.Request) {
 		Error(w, r, http.StatusNotFound, "not_found", "Rule not found.", nil)
 		return
 	}
+	s.writeAudit(r.Context(), r, "user", user.ID, "rule_delete", "split_rule", id, nil)
 	w.WriteHeader(http.StatusNoContent)
 }
 

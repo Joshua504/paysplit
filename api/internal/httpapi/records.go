@@ -79,6 +79,7 @@ type transactionResponse struct {
 	CreatedAt         time.Time `json:"created_at"`
 	DestinationName   string    `json:"destination_name"`
 	DestinationType   string    `json:"destination_type"`
+	Category          string    `json:"category"`
 	TransferStatus    string    `json:"transfer_status"`
 	TransferReference string    `json:"transfer_reference"`
 	SenderName        string    `json:"sender_name"`
@@ -97,6 +98,7 @@ type transactionRow struct {
 	SenderName        *string
 	DestinationName   string
 	DestinationType   string
+	Category          string
 	TransferStatus    string
 	TransferReference string
 	AccountName       string
@@ -125,6 +127,7 @@ func (row transactionRow) response() transactionResponse {
 		CreatedAt:         row.CreatedAt,
 		DestinationName:   row.DestinationName,
 		DestinationType:   row.DestinationType,
+		Category:          row.Category,
 		TransferStatus:    row.TransferStatus,
 		TransferReference: row.TransferReference,
 		SenderName:        sender,
@@ -133,23 +136,28 @@ func (row transactionRow) response() transactionResponse {
 }
 
 type transactionFilter struct {
-	Type      string
-	Direction string
-	Query     string
-	From      string
-	To        string
-	Limit     int
-	Offset    int
+	Type            string
+	Direction       string
+	DestinationType string
+	Query           string
+	From            string
+	To              string
+	Limit           int
+	Offset          int
 }
 
 func parseTransactionFilter(r *http.Request) (transactionFilter, error) {
 	f := transactionFilter{
-		Type:      r.URL.Query().Get("type"),
-		Direction: r.URL.Query().Get("direction"),
-		Query:     strings.TrimSpace(r.URL.Query().Get("q")),
-		From:      r.URL.Query().Get("from"),
-		To:        r.URL.Query().Get("to"),
-		Limit:     50,
+		Type:            r.URL.Query().Get("type"),
+		Direction:       r.URL.Query().Get("direction"),
+		DestinationType: r.URL.Query().Get("destination_type"),
+		Query:           strings.TrimSpace(r.URL.Query().Get("q")),
+		From:            r.URL.Query().Get("from"),
+		To:              r.URL.Query().Get("to"),
+		Limit:           50,
+	}
+	if f.DestinationType != "" && f.DestinationType != "wallet" && f.DestinationType != "beneficiary" {
+		return f, errors.New("destination_type must be wallet or beneficiary")
 	}
 	if value := r.URL.Query().Get("limit"); value != "" {
 		n, err := strconv.Atoi(value)
@@ -177,6 +185,9 @@ func (f transactionFilter) where() (string, []any) {
 	}
 	if f.Type != "" {
 		conditions = append(conditions, "lt.type = "+arg(f.Type))
+	}
+	if f.DestinationType != "" {
+		conditions = append(conditions, "i.destination_type = "+arg(f.DestinationType))
 	}
 	if f.Direction != "" {
 		if types, ok := directionTypes[f.Direction]; ok {
@@ -215,10 +226,12 @@ func (s *Server) loadTransactions(ctx context.Context, userID string, filter tra
 		JOIN ledger_accounts a ON a.id = e.account_id
 		LEFT JOIN salary_payments sp ON sp.id = lt.salary_payment_id
 		LEFT JOIN split_run_items i ON i.id = lt.split_run_item_id
+		LEFT JOIN wallets w ON w.id = i.wallet_id
+		LEFT JOIN beneficiaries b ON b.id = i.beneficiary_id
 		LEFT JOIN transfers t ON t.id = lt.transfer_id
 		WHERE ` + where + `
 		GROUP BY lt.id, sp.sender_name, i.destination_name, i.destination_type,
-		         t.status, t.reference, t.account_name`
+		         w.category, b.category, t.status, t.reference, t.account_name`
 
 	var total int
 	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM (SELECT 1 `+base+`) x`,
@@ -237,7 +250,8 @@ func (s *Server) loadTransactions(ctx context.Context, userID string, filter tra
 		       COALESCE(i.destination_type, ''),
 		       COALESCE(t.status, ''),
 		       COALESCE(t.reference, ''),
-		       COALESCE(t.account_name, '')
+		       COALESCE(t.account_name, ''),
+		       COALESCE(w.category, b.category, '')
 		`+base+`
 		ORDER BY lt.created_at DESC, lt.id DESC
 		LIMIT $`+strconv.Itoa(len(args)+1)+` OFFSET $`+strconv.Itoa(len(args)+2),
@@ -252,7 +266,7 @@ func (s *Server) loadTransactions(ctx context.Context, userID string, filter tra
 		var row transactionRow
 		if err := rows.Scan(&row.ID, &row.Reference, &row.Type, &row.Description, &row.CreatedAt,
 			&row.Salary, &row.Wallet, &row.Pending, &row.SenderName, &row.DestinationName,
-			&row.DestinationType, &row.TransferStatus, &row.TransferReference, &row.AccountName); err != nil {
+			&row.DestinationType, &row.TransferStatus, &row.TransferReference, &row.AccountName, &row.Category); err != nil {
 			return nil, 0, err
 		}
 		items = append(items, row)

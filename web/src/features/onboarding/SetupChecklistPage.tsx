@@ -10,6 +10,8 @@ import {
   LoaderCircle,
   PiggyBank,
   RefreshCw,
+  UsersRound,
+  WalletCards,
 } from 'lucide-react'
 import headerBg from '@/assets/setup-header.png'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
@@ -32,6 +34,7 @@ import {
   saveIncomeProfile,
   updateSalaryDay,
   type Accent,
+  type Beneficiary,
   type IncomeProfile,
 } from '@/features/destinations/api'
 
@@ -122,19 +125,20 @@ export function SetupChecklistPage() {
                 {visibleSteps.map((item, index) => {
                   const Icon = item.icon
                   const active = index === activeIndex
+                  const completed = index <= activeIndex
                   return (
                     <div key={item.key} className="relative w-[114px] text-center">
                       <div
                         className={cn(
                           'mx-auto grid size-12 place-items-center rounded-[12px]',
-                          active
+                          completed
                             ? 'bg-[#D2EDFF] text-[#33A7F5]'
                             : 'border border-[#EAECF0] bg-white text-[#98A2B3]',
                         )}
                       >
                         <Icon className="size-6" aria-hidden="true" />
                       </div>
-                      {active && index < visibleSteps.length - 1 && (
+                      {index < activeIndex && (
                         <>
                           <span className="absolute left-[calc(50%+24px)] top-[23px] h-0.5 w-9 bg-[#33A7F5]" aria-hidden="true" />
                           <span className="absolute left-[calc(50%+57px)] top-[21px] size-1.5 rounded-full bg-[#33A7F5]" aria-hidden="true" />
@@ -476,10 +480,11 @@ const accents: { value: Accent; label: string; color: string }[] = [
   { value: 'red', label: 'Red', color: '#E65D48' },
 ]
 
-function WalletStep({ onNext, onBack, onSaved }: { onNext: () => void; onBack: () => void; onSaved: () => void }) {
+function WalletStep({ onNext, onBack, onSaved }: { onNext: () => void; onBack: () => void; onSaved: () => Promise<void> }) {
   const [name, setName] = useState('')
-  const [category, setCategory] = useState('savings')
+  const [category, setCategory] = useState('emergency')
   const [target, setTarget] = useState('')
+  const [noTarget, setNoTarget] = useState(false)
   const [accent, setAccent] = useState<Accent>('green')
   const [error, setError] = useState('')
 
@@ -487,14 +492,21 @@ function WalletStep({ onNext, onBack, onSaved }: { onNext: () => void; onBack: (
     mutationFn: () => {
       if (!name.trim()) throw new Error('Enter a wallet name.')
       const targetKobo = target ? parseNairaToKobo(target) : null
-      if (target && (!targetKobo || targetKobo <= 0)) throw new Error('Enter a valid target amount.')
-      return createWallet({ name: name.trim(), category, target_amount: targetKobo, accent_color: accent })
+      if (!noTarget && target && (!targetKobo || targetKobo <= 0)) throw new Error('Enter a valid target amount.')
+      return createWallet({ name: name.trim(), category, target_amount: noTarget ? null : targetKobo, accent_color: accent })
     },
     onSuccess: () => {
-      onSaved()
+      void onSaved().catch(() => undefined)
       onNext()
     },
-    onError: (err) => setError(err instanceof ApiError ? (Object.values(err.fields ?? {})[0] ?? err.message) : (err as Error).message),
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === 'wallet_name_taken') {
+        void onSaved().catch(() => undefined)
+        onNext()
+        return
+      }
+      setError(err instanceof ApiError ? (Object.values(err.fields ?? {})[0] ?? err.message) : (err as Error).message)
+    },
   })
 
   return (
@@ -545,16 +557,31 @@ function WalletStep({ onNext, onBack, onSaved }: { onNext: () => void; onBack: (
       </div>
 
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
-        <label className="block">
-          <FieldLabel>Budget Target Amount (₦)</FieldLabel>
-          <input
-            className={inputClass}
-            placeholder="e.g 1,500,000"
-            inputMode="decimal"
-            value={target}
-            onChange={(event) => setTarget(event.target.value)}
-          />
-        </label>
+        <div>
+          <label className="block">
+            <FieldLabel>Budget Target Amount (₦)</FieldLabel>
+            <input
+              className={cn(inputClass, noTarget && 'cursor-not-allowed bg-[#F9FAFB] text-[#98A2B3]')}
+              placeholder="e.g ₦1,500,000"
+              inputMode="decimal"
+              value={target}
+              disabled={noTarget}
+              onChange={(event) => setTarget(event.target.value)}
+            />
+          </label>
+          <label className="mt-2 flex w-fit items-center gap-2 text-[14px] leading-5 text-[#344054]">
+            <input
+              type="checkbox"
+              checked={noTarget}
+              onChange={(event) => {
+                setNoTarget(event.target.checked)
+                if (event.target.checked) setTarget('')
+              }}
+              className="size-4 rounded border-[#D0D5DD] accent-[#33A7F5]"
+            />
+            No Targeted Amount
+          </label>
+        </div>
         <label className="block">
           <FieldLabel>Accent Color</FieldLabel>
           <span className="relative mt-1.5 block">
@@ -582,7 +609,8 @@ function WalletStep({ onNext, onBack, onSaved }: { onNext: () => void; onBack: (
   )
 }
 
-function BeneficiaryStep({ onNext, onBack, onSaved }: { onNext: () => void; onBack: () => void; onSaved: () => void }) {
+function BeneficiaryStep({ onNext, onBack, onSaved }: { onNext: () => void; onBack: () => void; onSaved: () => Promise<void> }) {
+  const queryClient = useQueryClient()
   const [bankCode, setBankCode] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
   const [accountName, setAccountName] = useState('')
@@ -612,11 +640,21 @@ function BeneficiaryStep({ onNext, onBack, onSaved }: { onNext: () => void; onBa
         narration,
       })
     },
-    onSuccess: () => {
-      onSaved()
+    onSuccess: ({ beneficiary }) => {
+      queryClient.setQueryData<Beneficiary[]>(['beneficiaries'], (current = []) =>
+        current.some((item) => item.id === beneficiary.id) ? current : [...current, beneficiary],
+      )
+      void onSaved().catch(() => undefined)
       onNext()
     },
-    onError: (err) => setError(err instanceof ApiError ? (Object.values(err.fields ?? {})[0] ?? err.message) : (err as Error).message),
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === 'beneficiary_exists') {
+        void onSaved().catch(() => undefined)
+        onNext()
+        return
+      }
+      setError(err instanceof ApiError ? (Object.values(err.fields ?? {})[0] ?? err.message) : (err as Error).message)
+    },
   })
 
   const runLookup = (bank: string, account: string) => {
@@ -761,9 +799,9 @@ function RuleStep({
   const [destinationId, setDestinationId] = useState(
     availableWallets[0]?.id ?? availableBeneficiaries[0]?.id ?? '',
   )
-  const [method, setMethod] = useState<'percentage' | 'fixed'>('percentage')
+  const [method, setMethod] = useState<'percentage' | 'fixed'>('fixed')
   const [value, setValue] = useState('')
-  const [priority, setPriority] = useState('1')
+  const [priority, setPriority] = useState('10')
   const [name, setName] = useState('')
   const [error, setError] = useState('')
 
@@ -850,72 +888,21 @@ function RuleStep({
     >
       <StepHeading>Create First Split Rule</StepHeading>
 
-      <div className="mt-5 grid gap-5 sm:grid-cols-2">
+      <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <FieldLabel>Destination Type *</FieldLabel>
-          <span className="relative mt-1.5 block">
-            <select
-              value={destinationType}
-              onChange={(event) => {
-                const value = event.target.value as 'wallet' | 'beneficiary'
-                setDestinationType(value)
-                setDestinationId((value === 'wallet' ? availableWallets : availableBeneficiaries)[0]?.id ?? '')
-              }}
-              className="h-[60px] w-full appearance-none rounded-[12px] border border-[#D0D5DD] bg-white px-4 pr-11 text-[16px] text-[#101828] outline-none focus:border-[#33A7F5] focus:ring-2 focus:ring-[#33A7F5]/15"
-            >
-              <option value="wallet">Wallet</option>
-              <option value="beneficiary">Beneficiary</option>
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-[#667085]" aria-hidden="true" />
-          </span>
-        </label>
-        <label className="block">
-          <FieldLabel>Select Wallet *</FieldLabel>
-          <span className="relative mt-1.5 block">
-            <select
-              value={destinationId}
-              onChange={(event) => setDestinationId(event.target.value)}
-              className="h-[60px] w-full appearance-none rounded-[12px] border border-[#D0D5DD] bg-white px-4 pr-11 text-[16px] text-[#101828] outline-none focus:border-[#33A7F5] focus:ring-2 focus:ring-[#33A7F5]/15"
-            >
-              {options.map((item) => (
-                <option key={item.id} value={item.id}>{item.name}</option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-[#667085]" aria-hidden="true" />
-          </span>
-        </label>
-      </div>
-
-      <div className="mt-5 grid gap-5 sm:grid-cols-3">
-        <label className="block">
-          <FieldLabel>Allocation Method &amp; Value *</FieldLabel>
-          <span className="relative mt-1.5 block">
-            <select
-              value={method}
-              onChange={(event) => setMethod(event.target.value as 'percentage' | 'fixed')}
-              className="h-[60px] w-full appearance-none rounded-[12px] border border-[#D0D5DD] bg-white px-4 pr-11 text-[16px] text-[#101828] outline-none focus:border-[#33A7F5] focus:ring-2 focus:ring-[#33A7F5]/15"
-            >
-              <option value="percentage">Percentage</option>
-              <option value="fixed">Fix Amount</option>
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-[#667085]" aria-hidden="true" />
-          </span>
-        </label>
-        <label className="block">
-          <FieldLabel>{method === 'percentage' ? 'Percent (%)' : 'Amount (₦)'}</FieldLabel>
+          <FieldLabel>Rule Name *</FieldLabel>
           <input
             className={inputClass}
-            placeholder={method === 'percentage' ? 'e.g 20' : 'e.g 50,000'}
-            inputMode="decimal"
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
+            placeholder="e.g Payment for gbese"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
           />
         </label>
         <label className="block">
           <FieldLabel>Priority</FieldLabel>
           <input
             className={inputClass}
-            placeholder="1"
+            placeholder="10"
             inputMode="numeric"
             maxLength={2}
             value={priority}
@@ -924,23 +911,104 @@ function RuleStep({
         </label>
       </div>
 
-      <label className="mt-5 block">
-        <FieldLabel>Rule Name</FieldLabel>
-        <input
-          className={inputClass}
-          placeholder="e.g Emergency savings"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
+      <fieldset className="mt-4">
+        <legend><FieldLabel>Destination Type *</FieldLabel></legend>
+        <div role="radiogroup" aria-label="Destination Type *" className="mt-2 grid grid-cols-2 gap-2">
+          {([
+            { value: 'wallet', title: 'Move to Wallet', description: 'Internal budget, savings account', Icon: WalletCards },
+            { value: 'beneficiary', title: 'Send to Beneficiary', description: 'External bank payout', Icon: UsersRound },
+          ] as const).map(({ value, title, description, Icon }) => {
+            const selected = destinationType === value
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => {
+                  setDestinationType(value)
+                  setDestinationId((value === 'wallet' ? availableWallets : availableBeneficiaries)[0]?.id ?? '')
+                }}
+                className={cn(
+                  'flex h-[68px] min-w-0 items-center gap-2 rounded-[12px] border px-3 text-left transition-colors',
+                  selected ? 'border-[#667085] ring-1 ring-[#667085] bg-white' : 'border-[#EAECF0] bg-white hover:border-[#D0D5DD]',
+                )}
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-[#F2F4F7] text-[#667085]">
+                  <Icon className="size-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12px] font-medium leading-4 text-[#101828] sm:text-[13px]">{title}</span>
+                  <span className="block truncate text-[10px] leading-4 text-[#667085] sm:text-[11px]">{description}</span>
+                </span>
+                <span className={cn('grid size-4 shrink-0 place-items-center rounded-full border', selected ? 'border-[#101828]' : 'border-[#D0D5DD')} aria-hidden="true">
+                  {selected && <span className="size-2 rounded-full bg-[#101828]" />}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </fieldset>
+
+      <label className="mt-4 block">
+        <FieldLabel>{destinationType === 'wallet' ? 'Select Wallet *' : 'Select Beneficiary *'}</FieldLabel>
+        <span className="relative mt-1.5 block">
+          <select
+            value={destinationId}
+            onChange={(event) => setDestinationId(event.target.value)}
+            className="h-[60px] w-full appearance-none rounded-[12px] border border-[#D0D5DD] bg-white px-4 pr-11 text-[16px] text-[#101828] outline-none focus:border-[#33A7F5] focus:ring-2 focus:ring-[#33A7F5]/15"
+          >
+            {options.map((item) => (
+              <option key={item.id} value={item.id}>{item.name}</option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-[#667085]" aria-hidden="true" />
+        </span>
       </label>
 
+      <fieldset className="mt-4">
+        <legend><FieldLabel>Allocation Method &amp; Value *</FieldLabel></legend>
+        <div className="mt-2 inline-flex rounded-[10px] bg-[#F2F4F7] p-1">
+          <button
+            type="button"
+            aria-pressed={method === 'fixed'}
+            onClick={() => setMethod('fixed')}
+            className={cn('rounded-[8px] px-3 py-1.5 text-[12px] transition-colors', method === 'fixed' ? 'bg-white font-medium text-[#101828] shadow-sm' : 'text-[#667085]')}
+          >
+            Fix Amount (₦)
+          </button>
+          <button
+            type="button"
+            aria-pressed={method === 'percentage'}
+            onClick={() => setMethod('percentage')}
+            className={cn('rounded-[8px] px-3 py-1.5 text-[12px] transition-colors', method === 'percentage' ? 'bg-white font-medium text-[#101828] shadow-sm' : 'text-[#667085]')}
+          >
+            Percentage (%)
+          </button>
+        </div>
+        <label className="mt-2 block">
+          <span className="sr-only">{method === 'percentage' ? 'Percent (%)' : 'Amount (₦)'}</span>
+          <input
+            className={inputClass}
+            placeholder={method === 'percentage' ? 'e.g 30%' : 'e.g ₦30,000'}
+            inputMode="decimal"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+          />
+        </label>
+      </fieldset>
+
       <FormError error={error || mutation.error} />
-      <StepActions
-        leftLabel="Skip"
-        onLeft={onSkip}
-        rightLabel="Complete Setup & Launch Dashboard"
-        loading={mutation.isPending}
-      />
+      <div className="-mx-6 mt-6 border-t border-[#EAECF0] px-6 pb-6 pt-6">
+        <button
+          type="submit"
+          disabled={mutation.isPending}
+          className="h-[60px] w-full rounded-[12px] bg-[#33A7F5] px-3 text-[14px] font-medium text-white transition-colors hover:bg-[#1E9AE8] disabled:pointer-events-none disabled:opacity-60 sm:text-[16px]"
+        >
+          {mutation.isPending ? 'Please wait…' : 'Complete Setup & Launch Dashboard'}
+        </button>
+        <button type="button" onClick={onSkip} className="sr-only">Skip setup</button>
+      </div>
     </form>
   )
 }

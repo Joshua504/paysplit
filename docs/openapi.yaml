@@ -1,0 +1,665 @@
+openapi: 3.1.0
+info:
+  title: PaySplit API
+  version: 1.0.0
+  description: |
+    PaySplit backend API for automated salary splitting into savings wallets and external bank beneficiaries.
+    All monetary values are integer kobo (NGN * 100). Percentages are basis points (100 = 1%).
+    Session authentication uses httpOnly cookies (`ps_session` for customers, `ps_admin_session` for administrators).
+    Mutating money requests require an `Idempotency-Key` header.
+
+servers:
+  - url: /api/v1
+    description: API v1 (proxied via web origin in development and Vercel rewrites in production)
+
+components:
+  securitySchemes:
+    customerCookie:
+      type: apiKey
+      in: cookie
+      name: ps_session
+    adminCookie:
+      type: apiKey
+      in: cookie
+      name: ps_admin_session
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 120
+      description: Stable unique key for money-moving requests.
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    ErrorBody:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        request_id:
+          type: string
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: [string, "null"] }
+        country: { type: string, example: NG }
+        kyc_status:
+          type: string
+          enum: [not_started, in_progress, pending_review, action_required, approved, rejected, reverification_required]
+        email_verified: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    Admin:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        created_at: { type: string, format: date-time }
+        last_login_at: { type: [string, "null"], format: date-time }
+
+    Wallet:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        category: { type: string, enum: [savings, emergency, rent, bills, education, travel, investment, other] }
+        target_amount: { type: [integer, "null"], format: int64 }
+        description: { type: [string, "null"] }
+        accent_color: { type: string, enum: [green, orange, purple, blue, gold, red] }
+        balance: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Beneficiary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        category: { type: string }
+        bank_code: { type: string }
+        bank_name: { type: string }
+        account_number: { type: string, description: Masked account number (****1234) }
+        account_name: { type: string }
+        narration: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+
+    SplitRule:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        destination_type: { type: string, enum: [wallet, beneficiary] }
+        wallet_id: { type: [string, "null"], format: uuid }
+        beneficiary_id: { type: [string, "null"], format: uuid }
+        destination_name: { type: string }
+        method: { type: string, enum: [fixed, percentage] }
+        value: { type: integer, format: int64, description: Kobo for fixed, basis points (1-10000) for percentage }
+        priority: { type: integer, minimum: 1, maximum: 10 }
+        status: { type: string, enum: [draft, active, paused] }
+
+    Notification:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string }
+        title: { type: string }
+        body: { type: string }
+        read_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+
+    NotificationPreferences:
+      type: object
+      properties:
+        email_kyc: { type: boolean }
+        email_salary_received: { type: boolean }
+        email_receipt: { type: boolean }
+        email_transfer_failed: { type: boolean }
+        email_monthly_summary: { type: boolean }
+        in_app_enabled: { type: boolean }
+
+paths:
+  /meta:
+    get:
+      summary: Service metadata and provider capability flags
+      responses:
+        "200": { description: Metadata object }
+
+  /webhooks/monnify:
+    post:
+      summary: Receive Monnify collection and disbursement webhooks
+      description: Verifies `monnify-signature` HMAC-SHA512 in production and stores events idempotently.
+      responses:
+        "200": { description: Stored (with duplicate boolean) }
+        "401": { description: Invalid or missing signature in production }
+
+  /auth/register:
+    post:
+      summary: Register a new customer and send a 6-digit email OTP
+      responses:
+        "201": { description: Account created; verification OTP sent }
+        "409": { description: Email already registered }
+        "422": { description: Validation error }
+
+  /auth/verify-email:
+    post:
+      summary: Verify email OTP and start customer session
+      responses:
+        "200": { description: Verified and signed in }
+        "410": { description: Code expired }
+        "422": { description: Invalid code }
+
+  /auth/resend:
+    post:
+      summary: Resend email verification OTP
+      responses:
+        "202": { description: Accepted }
+
+  /auth/login:
+    post:
+      summary: Customer sign-in
+      responses:
+        "200": { description: Signed in; sets ps_session cookie }
+        "401": { description: Invalid credentials }
+        "403": { description: Email unverified or account closed }
+
+  /auth/logout:
+    post:
+      summary: Revoke current customer session
+      responses:
+        "204": { description: Signed out }
+
+  /auth/forgot-password:
+    post:
+      summary: Request customer password reset link
+      responses:
+        "202": { description: Accepted }
+
+  /auth/reset-password:
+    post:
+      summary: Consume reset token and update password
+      responses:
+        "204": { description: Password updated }
+        "400": { description: Invalid or expired token }
+
+  /me:
+    get:
+      summary: Get signed-in customer profile
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Current user }
+    patch:
+      summary: Update customer profile (name, phone, country)
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Updated user }
+    delete:
+      summary: Close customer account and revoke sessions while keeping financial records
+      security: [{ customerCookie: [] }]
+      responses:
+        "204": { description: Account closed }
+
+  /me/password:
+    post:
+      summary: Change customer password
+      security: [{ customerCookie: [] }]
+      responses:
+        "204": { description: Password changed }
+        "422": { description: Invalid current password or weak new password }
+
+  /export:
+    get:
+      summary: Download JSON export of customer profile, destinations, rules and activity summary
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Attachment paysplit-export.json }
+
+  /notifications:
+    get:
+      summary: List recent in-app notifications
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Notification list }
+
+  /notifications/read-all:
+    post:
+      summary: Mark all customer notifications as read
+      security: [{ customerCookie: [] }]
+      responses:
+        "204": { description: Marked read }
+
+  /notifications/{id}/read:
+    post:
+      summary: Mark one notification as read
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "204": { description: Marked read }
+
+  /preferences:
+    get:
+      summary: Get notification preferences
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Preferences object }
+    patch:
+      summary: Update notification preferences
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Updated preferences }
+
+  /income-profile:
+    get:
+      summary: Get onboarding income profile
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Income profile }
+    put:
+      summary: Save onboarding income profile
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Saved income profile }
+
+  /kyc/status:
+    get:
+      summary: Current KYC status and next onboarding step
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: KYC status }
+
+  /kyc/identity:
+    post:
+      summary: Verify BVN or NIN with Dojah (stores masked identifier and hash only)
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Identity matched; proceed to liveness }
+        "422": { description: Validation or mismatch error }
+
+  /kyc/liveness:
+    post:
+      summary: Submit selfie for Dojah biometric liveness check
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Liveness result (approved or action_required) }
+
+  /salary-account:
+    get:
+      summary: Get provisioned dedicated salary account
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Salary account or provisioning_required }
+    post:
+      summary: Provision Monnify reserved salary account (requires approved KYC)
+      security: [{ customerCookie: [] }]
+      responses:
+        "201": { description: Salary account created }
+
+  /salary-account/salary-day:
+    patch:
+      summary: Update expected salary day (1-31; requires approved KYC)
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Updated salary account }
+
+  /banks:
+    get:
+      summary: List Nigerian banks supported by Monnify
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Bank list }
+
+  /wallets:
+    get:
+      summary: List customer wallets with ledger balances
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Wallets }
+    post:
+      summary: Create a savings wallet
+      security: [{ customerCookie: [] }]
+      responses:
+        "201": { description: Wallet created }
+
+  /wallets/{id}:
+    get:
+      summary: Get wallet details and linked rule
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Wallet }
+    patch:
+      summary: Update wallet
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Updated wallet }
+    delete:
+      summary: Soft-delete wallet (blocked if balance > 0)
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "204": { description: Deleted }
+
+  /wallets/{id}/activity:
+    get:
+      summary: Get wallet ledger activity
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Ledger entries }
+
+  /wallets/{id}/move:
+    post:
+      summary: Move funds from wallet back to salary account (requires approved KYC + Idempotency-Key)
+      security: [{ customerCookie: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200": { description: Balances after move }
+
+  /beneficiaries/lookup:
+    post:
+      summary: Validate bank account number via Monnify name enquiry
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Resolved account name }
+
+  /beneficiaries:
+    get:
+      summary: List saved beneficiaries (masked account numbers)
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Beneficiaries }
+    post:
+      summary: Create beneficiary
+      security: [{ customerCookie: [] }]
+      responses:
+        "201": { description: Beneficiary created }
+
+  /beneficiaries/{id}:
+    get:
+      summary: Get beneficiary detail
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Beneficiary }
+    patch:
+      summary: Update beneficiary
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Updated beneficiary }
+    delete:
+      summary: Soft-delete beneficiary
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "204": { description: Deleted }
+
+  /rules:
+    get:
+      summary: List split rules ordered by priority
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Split rules }
+    post:
+      summary: Create a draft split rule (one active/non-deleted rule per destination)
+      security: [{ customerCookie: [] }]
+      responses:
+        "201": { description: Created rule }
+
+  /rules/{id}:
+    get:
+      summary: Get rule detail
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Rule }
+    patch:
+      summary: Update rule
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Updated rule }
+    delete:
+      summary: Soft-delete rule
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "204": { description: Deleted }
+
+  /rules/{id}/activate:
+    post:
+      summary: Activate a split rule
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Activated rule }
+
+  /rules/{id}/pause:
+    post:
+      summary: Pause an active split rule
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Paused rule }
+
+  /salary-payments:
+    get:
+      summary: List customer salary payments and linked run status
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Salary payments }
+
+  /split-runs:
+    get:
+      summary: List split runs with per-rule items and transfers
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Split runs }
+    post:
+      summary: Execute Run Now for an unsplit salary payment (requires approved KYC + Idempotency-Key)
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        "201": { description: Created split run }
+
+  /split-runs/preview:
+    get:
+      summary: Preview split allocation for a salary payment without mutating the ledger
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Allocation preview }
+
+  /split-runs/{id}:
+    get:
+      summary: Get one split run with items and transfer status
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Split run }
+
+  /transfers/{id}/authorize:
+    post:
+      summary: Submit Monnify OTP for a pending authorization transfer (requires approved KYC)
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Updated transfer status }
+
+  /transfers/{id}/resend-otp:
+    post:
+      summary: Resend Monnify transfer OTP (requires approved KYC)
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: OTP resent }
+
+  /dashboard:
+    get:
+      summary: Ledger-derived dashboard balances, totals, cash-flow chart and recent activity
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Dashboard summary }
+
+  /transactions:
+    get:
+      summary: Search and filter ledger-derived money movements
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: Transactions }
+
+  /transactions/{id}:
+    get:
+      summary: Get transaction detail with double-entry ledger rows
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Transaction detail }
+
+  /transactions/{id}/receipt:
+    get:
+      summary: Download PDF receipt for a transaction
+      security: [{ customerCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: application/pdf receipt }
+
+  /statements:
+    get:
+      summary: Download CSV or PDF account statement reconciled to the ledger
+      security: [{ customerCookie: [] }]
+      responses:
+        "200": { description: text/csv or application/pdf statement }
+
+  /admin/login:
+    post:
+      summary: Administrator sign-in (sets ps_admin_session cookie)
+      responses:
+        "200": { description: Signed in }
+        "401": { description: Invalid credentials }
+
+  /admin/logout:
+    post:
+      summary: Revoke admin session
+      responses:
+        "204": { description: Signed out }
+
+  /admin/forgot-password:
+    post:
+      summary: Request admin password reset link
+      responses:
+        "202": { description: Accepted }
+
+  /admin/reset-password:
+    post:
+      summary: Consume admin reset token and update password
+      responses:
+        "204": { description: Password updated }
+
+  /admin/me:
+    get:
+      summary: Get current administrator profile
+      security: [{ adminCookie: [] }]
+      responses:
+        "200": { description: Admin profile }
+    patch:
+      summary: Update admin name or password
+      security: [{ adminCookie: [] }]
+      responses:
+        "200": { description: Updated admin }
+
+  /admin/stats:
+    get:
+      summary: Platform totals (users, verified/unverified, salaries, split runs, transfers)
+      security: [{ adminCookie: [] }]
+      responses:
+        "200": { description: Stats object }
+
+  /admin/users:
+    get:
+      summary: Search and filter customers
+      security: [{ adminCookie: [] }]
+      responses:
+        "200": { description: Customer rows }
+
+  /admin/users/{id}:
+    get:
+      summary: Full customer record (KYC, salary account, wallets, masked beneficiaries, rules, runs)
+      security: [{ adminCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Customer detail }
+
+  /admin/salaries:
+    get:
+      summary: List and filter salary payments across customers
+      security: [{ adminCookie: [] }]
+      responses:
+        "200": { description: Salary transactions }
+
+  /admin/runs:
+    get:
+      summary: List split runs across customers
+      security: [{ adminCookie: [] }]
+      responses:
+        "200": { description: Split runs }
+
+  /admin/runs/{id}:
+    get:
+      summary: Inspect a single split run with per-rule items and transfer status
+      security: [{ adminCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Split run detail }
+
+  /admin/payins:
+    get:
+      summary: List admin test salary pay-ins
+      security: [{ adminCookie: [] }]
+      responses:
+        "200": { description: Pay-in history }
+    post:
+      summary: Credit a test salary pay-in for a verified customer with a salary account and run splits
+      security: [{ adminCookie: [] }]
+      responses:
+        "201": { description: Pay-in credited and split evaluated }
+
+  /admin/payins/{id}:
+    get:
+      summary: Get pay-in detail and linked split run
+      security: [{ adminCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200": { description: Pay-in detail }
+
+  /admin/audit:
+    get:
+      summary: List immutable audit log entries
+      security: [{ adminCookie: [] }]
+      responses:
+        "200": { description: Audit log entries }

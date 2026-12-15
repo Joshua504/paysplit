@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"paysplit/api/internal/ledger"
+	"paysplit/api/internal/money"
 	"paysplit/api/internal/split"
 )
 
@@ -196,6 +197,15 @@ func (s *Server) creditSalary(ctx context.Context, userID string, amount int64, 
 	if err := tx.Commit(ctx); err != nil {
 		return "", err
 	}
+	amountText := money.String(amount)
+	s.notifyUser(ctx, userID,
+		"salary-received:"+paymentID,
+		"salary_received",
+		"Salary received: "+amountText,
+		fmt.Sprintf("%s was credited to your salary account.", amountText),
+		"Salary received on PaySplit",
+		fmt.Sprintf("Your salary account was credited with %s (reference %s).", amountText, providerReference),
+	)
 	return paymentID, nil
 }
 
@@ -853,6 +863,9 @@ func (s *Server) createSplitRun(w http.ResponseWriter, r *http.Request) {
 	if run.SalaryPayment.Run == nil {
 		run.SalaryPayment.Run = &salaryPaymentRunSummary{ID: run.ID, Status: run.Status}
 	}
+	s.writeAudit(r.Context(), r, "user", user.ID, "split_run_manual", "split_run", run.ID, map[string]any{
+		"salary_payment_id": req.SalaryPaymentID, "allocated_total": run.AllocatedTotal, "status": run.Status,
+	})
 	JSON(w, r, http.StatusCreated, map[string]any{"split_run": run})
 }
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, ChevronLeft, ChevronRight, IdCard } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { TopNav } from '@/features/dashboard/TopNav'
 
@@ -43,15 +43,17 @@ export function KYCFrame({
           <div className="grid gap-4 xl:grid-cols-[490px_minmax(0,1fr)]">
             <aside className="hidden min-h-[720px] flex-col items-center rounded-[10px] bg-gradient-to-b from-[#F7FBFF] to-[#F2F9FF] px-8 py-10 xl:flex">
               <div className="relative grid h-[116px] w-[130px] place-items-center">
-                <span className="absolute h-[96px] w-[98px] -rotate-3 rounded-[12px] bg-white shadow-[0_12px_28px_-14px_rgba(23,25,24,0.4)]" />
-                <span className="absolute h-[84px] w-[86px] rotate-2 rounded-[10px] bg-white/70" />
-                <span className="relative flex h-[72px] w-[86px] flex-col justify-between rounded-[8px] border border-[#DCE3E8] bg-gradient-to-br from-white to-[#E9EEF2] p-3 shadow-sm">
-                  <span className="grid size-6 place-items-center rounded-full bg-[#98A2B3]">
-                    <IdCard className="size-3.5 text-white" strokeWidth={2} aria-hidden="true" />
+                <span className="absolute h-[92px] w-[70px] -rotate-[9deg] rounded-[10px] border border-[#D7E8FF] bg-[#F4F9FF] shadow-[0_12px_28px_-14px_rgba(23,25,24,0.35)]" />
+                <span className="absolute h-[94px] w-[72px] rotate-[5deg] rounded-[10px] border border-[#D7E8FF] bg-gradient-to-br from-white to-[#EAF4FF]" />
+                <span className="relative flex h-[96px] w-[74px] flex-col items-center justify-between rounded-[9px] border border-[#BBD7FF] bg-gradient-to-br from-white to-[#EAF4FF] px-2.5 py-3 shadow-sm">
+                  <span className="relative grid size-8 place-items-center rounded-full bg-gradient-to-br from-[#70B8FF] to-[#2878F4] shadow-sm">
+                    <span className="absolute top-[5px] size-[7px] rounded-full bg-[#1769E8]" />
+                    <span className="absolute bottom-[4px] h-[9px] w-[17px] rounded-t-full bg-[#1769E8]" />
                   </span>
-                  <span className="space-y-1">
-                    <span className="block h-1 w-full rounded-full bg-[#C5CDD4]" />
-                    <span className="block h-1 w-2/3 rounded-full bg-[#D5DBE0]" />
+                  <span className="w-full space-y-1">
+                    <span className="block h-1.5 w-full rounded-full bg-gradient-to-r from-[#4F9CFF] to-[#2B78F1]" />
+                    <span className="block h-1.5 w-4/5 rounded-full bg-gradient-to-r from-[#4F9CFF] to-[#2B78F1]" />
+                    <span className="block h-1.5 w-3/5 rounded-full bg-gradient-to-r from-[#4F9CFF] to-[#2B78F1]" />
                   </span>
                 </span>
               </div>

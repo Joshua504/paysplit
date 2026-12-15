@@ -4,7 +4,7 @@ PaySplit gives every verified salaried employee a dedicated salary account, then
 
 Built for the Talent Nation assessment. Nigeria, NGN only. Money is stored as integer kobo in a double-entry ledger.
 
-**Status:** Phase 2 (auth, email verification, password reset, profile, KYC and onboarding) is built. A new user can register, verify by email OTP, complete BVN/NIN + liveness and reach approved status. Provider and deployment blockers remain listed in [Provider status](#provider-status).
+**Status:** Phases 1–6 (foundation, auth & KYC, salary accounts & ledger, webhooks/payouts/rules, records/receipts/statements, admin console, notifications, settings & audit log) are built and verified locally. Documentation ([OpenAPI](docs/openapi.yaml), [Tool-Choice Writeup](docs/TOOL-CHOICE.md)) is complete; cloud deployment (Render/Vercel) and demo recording remain for final submission.
 
 ## Stack
 
@@ -23,29 +23,38 @@ Built for the Talent Nation assessment. Nigeria, NGN only. Money is stored as in
 
 ```
 api/
-  cmd/server            API entry point
+  cmd/server            API entry point + background webhook/transfer worker
   cmd/migrate           migration CLI (up | status)
+  cmd/admin             admin bootstrap CLI (create/upsert admin user)
   cmd/providercheck     sandbox credential and reachability proof
-  internal/auth, kyc    Phase 2
   internal/auth         Argon2id, sessions, OTP and token hashing
   internal/config       environment loading and validation
   internal/db           pgx pool + embedded migration runner
-  internal/httpapi      router, middleware, auth/KYC/profile handlers
-  internal/ledger, split Phase 3
+  internal/httpapi      router, middleware, customer, records, settings & admin handlers
+  internal/ledger       double-entry ledger posting and balance queries
+  internal/split        priority, percentage/fixed, rounding and skip allocation engine
   internal/monnify      collections + disbursements adapter
   internal/dojah        KYC adapter (BVN, NIN, liveness)
-  internal/brevo        transactional email adapter
-  internal/mail         verification and reset email
+  internal/sendpulse    transactional email adapter (primary)
+  internal/mailgun      transactional email adapter (fallback)
+  internal/brevo        transactional email adapter (fallback)
+  internal/mail         verification, password reset and notification emailer
   internal/money        naira <-> kobo without floats
   internal/ratelimit    fixed-window limits for sensitive routes
-  migrations            embedded SQL migrations
+  migrations            embedded SQL migrations (0001–0005)
 web/
   src/components/ui     base component library
   src/features/auth     login, register, OTP, reset, guards
-  src/features/onboarding profile, identity, liveness, success
-  src/features/dashboard Figma-matched dashboard
+  src/features/onboarding profile, identity, liveness, setup checklist
+  src/features/dashboard Figma-matched live dashboard + cash-flow & partition charts
+  src/features/destinations wallets, wallet detail/move, beneficiaries
+  src/features/rules    split rule builder and activation
+  src/features/splits   Run Now preview, split history, OTP payout authorization
+  src/features/transactions search, filters, ledger entries, PDF receipts, CSV/PDF statements
+  src/features/settings profile, salary day, password, notification preferences, export, closure
+  src/features/admin    separate admin auth, stats, users, salaries/runs, test pay-ins, audit log
   src/lib               API client, money helpers
-docs/                   PRD, technical design, phase reports, Figma exports
+docs/                   PRD, technical design, OpenAPI 3.1 spec, tool-choice writeup, phase reports
 ```
 
 ## Local setup
@@ -67,6 +76,7 @@ Useful commands:
 | Command | Purpose |
 | --- | --- |
 | `make migrate-status` | show applied and pending migrations |
+| `make seed-admin ARGS="-email ... -password ..."` | create or update an administrator account |
 | `make providercheck` | verify DB, Monnify, Dojah, SendPulse/Mailgun/Brevo and webhook signing |
 | `make test` | Go tests + Vitest |
 | `make build` | API binary + production web bundle |
@@ -210,12 +220,15 @@ Accessibility baseline: skip link, semantic landmarks, visible focus, labelled f
 
 ## Phase progress
 
-- **Phase 1 — Foundation:** built, with provider-account blockers listed above.
-- **Phase 2 — Auth and onboarding:** built. Register → email OTP → profile → BVN/NIN → liveness → approved, plus sign-in, sign-out, reset and route guards.
-- **Phase 3 — Money core:** next.
-- Phases 4–7: not started.
+- **Phase 1 — Foundation:** complete (with Monnify OTP-waiver note in [docs/PHASE-1.md](docs/PHASE-1.md)).
+- **Phase 2 — Auth and onboarding:** complete ([docs/PHASE-2.md](docs/PHASE-2.md)).
+- **Phase 3 — Money core:** complete ([docs/PHASE-3.md](docs/PHASE-3.md)).
+- **Phase 4 — Payments and rules:** complete ([docs/PHASE-4.md](docs/PHASE-4.md)).
+- **Phase 5 — Records:** complete ([docs/PHASE-5.md](docs/PHASE-5.md)).
+- **Phase 6 — Admin and settings:** complete ([docs/PHASE-6.md](docs/PHASE-6.md)).
+- **Phase 7 — Ship:** tests, accessibility pass, [docs/openapi.yaml](docs/openapi.yaml), and [docs/TOOL-CHOICE.md](docs/TOOL-CHOICE.md) complete ([docs/PHASE-7.md](docs/PHASE-7.md)); Render/Vercel deploy and demo video remain for submission.
 
-See [docs/PHASE-CHECKLIST.md](docs/PHASE-CHECKLIST.md) for the full plan, [docs/PHASE-1.md](docs/PHASE-1.md) and [docs/PHASE-2.md](docs/PHASE-2.md) for evidence, and [docs/IMPLEMENTATION-LOG.md](docs/IMPLEMENTATION-LOG.md) for a file-by-file explanation, including Phase 2.
+See [docs/PHASE-CHECKLIST.md](docs/PHASE-CHECKLIST.md) for the checklist and [docs/IMPLEMENTATION-LOG.md](docs/IMPLEMENTATION-LOG.md) for early architectural notes.
 
 ## Security notes
 
